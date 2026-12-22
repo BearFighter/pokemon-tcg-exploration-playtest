@@ -10,9 +10,9 @@
     locations: [
       { id:"r1-center", name:"Pewter Pokemon Center", type:"pokemon-center", x:50, y:16, desc:"Heal up and reset your resources before heading back out." },
       { id:"r1-grass1", name:"Route 2 Tall Grass", type:"tall-grass", x:82, y:36, desc:"Wild Pokemon appear in the tall grass." },
-      { id:"r1-town", name:"Pewter Town", type:"town", x:82, y:56, desc:"A safe town hub for planning your route." },
-      { id:"r1-dungeon", name:"Mt. Moon", type:"dungeon", x:50, y:76, desc:"A cave dungeon with trainers and predictable cave Pokemon." },
-      { id:"r1-gym", name:"Pewter Gym", type:"gym", x:18, y:56, desc:"Brock's Rock-type gym.", leader:"Brock (Rock)" },
+      { id:"r1-town", name:"Pewter Town", type:"town", x:82, y:66, desc:"A safe town hub for planning your route." },
+      { id:"r1-dungeon", name:"Mt. Moon", type:"dungeon", x:50, y:86, desc:"A cave dungeon with trainers and predictable cave Pokemon." },
+      { id:"r1-gym", name:"Pewter Gym", type:"gym", x:18, y:66, desc:"Brock's Rock-type gym.", leader:"Brock (Rock)" },
       { id:"r1-grass2", name:"Route 3 Tall Grass", type:"tall-grass", x:18, y:36, desc:"More wild Pokemon along the road." }
     ]
   },
@@ -27,9 +27,9 @@
     locations: [
       { id:"r2-center", name:"Cerulean Pokemon Center", type:"pokemon-center", x:50, y:16, desc:"Heal up and reset your resources." },
       { id:"r2-grass1", name:"Route 24 Tall Grass", type:"tall-grass", x:82, y:36, desc:"Wild Pokemon appear in the tall grass." },
-      { id:"r2-town", name:"Cerulean City", type:"town", x:82, y:56, desc:"A busy city hub between routes." },
-      { id:"r2-dungeon", name:"Seaside Cave", type:"dungeon", x:50, y:76, desc:"A cave dungeon with trainers and type-appropriate encounters." },
-      { id:"r2-gym", name:"Cerulean Gym", type:"gym", x:18, y:56, desc:"Misty's Water-type gym.", leader:"Misty (Water)" },
+      { id:"r2-town", name:"Cerulean City", type:"town", x:82, y:66, desc:"A busy city hub between routes." },
+      { id:"r2-dungeon", name:"Seaside Cave", type:"dungeon", x:50, y:86, desc:"A cave dungeon with trainers and type-appropriate encounters." },
+      { id:"r2-gym", name:"Cerulean Gym", type:"gym", x:18, y:66, desc:"Misty's Water-type gym.", leader:"Misty (Water)" },
       { id:"r2-grass2", name:"Route 6 Tall Grass", type:"tall-grass", x:18, y:36, desc:"Wild Pokemon along the road to Vermilion." }
     ]
   },
@@ -44,9 +44,9 @@
     locations: [
       { id:"r3-center", name:"Celadon Pokemon Center", type:"pokemon-center", x:50, y:16, desc:"Heal up and reset your resources." },
       { id:"r3-grass1", name:"Route 7 Tall Grass", type:"tall-grass", x:82, y:36, desc:"Wild Pokemon appear in the tall grass." },
-      { id:"r3-town", name:"Celadon City", type:"town", x:82, y:56, desc:"A major city hub." },
-      { id:"r3-dungeon", name:"Rock Tunnel", type:"dungeon", x:50, y:76, desc:"Dark cave with rock/cave-type encounters and trainers." },
-      { id:"r3-gym", name:"Celadon Gym", type:"gym", x:18, y:56, desc:"Erika's Grass-type gym.", leader:"Erika (Grass)" },
+      { id:"r3-town", name:"Celadon City", type:"town", x:82, y:66, desc:"A major city hub." },
+      { id:"r3-dungeon", name:"Rock Tunnel", type:"dungeon", x:50, y:86, desc:"Dark cave with rock/cave-type encounters and trainers." },
+      { id:"r3-gym", name:"Celadon Gym", type:"gym", x:18, y:66, desc:"Erika's Grass-type gym.", leader:"Erika (Grass)" },
       { id:"r3-grass2", name:"Route 8 Tall Grass", type:"tall-grass", x:18, y:36, desc:"Wild Pokemon along the route." }
     ]
   },
@@ -61,9 +61,9 @@
     locations: [
       { id:"r4-center", name:"Fuchsia Pokemon Center", type:"pokemon-center", x:50, y:16, desc:"Heal up and reset your resources." },
       { id:"r4-grass1", name:"Route 15 Tall Grass", type:"tall-grass", x:82, y:36, desc:"Wild Pokemon appear in the tall grass." },
-      { id:"r4-town", name:"Lavender Town", type:"town", x:82, y:56, desc:"A quiet town near the tower." },
-      { id:"r4-dungeon", name:"Pokemon Tower", type:"dungeon", x:50, y:76, desc:"A spooky dungeon with themed encounters and trainers." },
-      { id:"r4-gym", name:"Fuchsia Gym", type:"gym", x:18, y:56, desc:"Koga's Poison-type gym.", leader:"Koga (Poison)" },
+      { id:"r4-town", name:"Lavender Town", type:"town", x:82, y:66, desc:"A quiet town near the tower." },
+      { id:"r4-dungeon", name:"Pokemon Tower", type:"dungeon", x:50, y:86, desc:"A spooky dungeon with themed encounters and trainers." },
+      { id:"r4-gym", name:"Fuchsia Gym", type:"gym", x:18, y:66, desc:"Koga's Poison-type gym.", leader:"Koga (Poison)" },
       { id:"r4-grass2", name:"Safari-area Tall Grass", type:"tall-grass", x:18, y:36, desc:"Dense grass with stronger wild Pokemon." }
     ]
   },
@@ -78,9 +78,9 @@
     locations: [
       { id:"r5-center", name:"Viridian Pokemon Center", type:"pokemon-center", x:50, y:16, desc:"Last major stop before the endgame." },
       { id:"r5-grass1", name:"Route 22 Tall Grass", type:"tall-grass", x:82, y:36, desc:"Wild Pokemon appear in the tall grass." },
-      { id:"r5-town", name:"Saffron City", type:"town", x:82, y:56, desc:"The big city hub." },
-      { id:"r5-dungeon", name:"Victory Road Approach", type:"dungeon", x:50, y:76, desc:"A tough dungeon path with trainers and strong encounters." },
-      { id:"r5-gym", name:"Viridian Gym", type:"gym", x:18, y:56, desc:"Giovanni's Ground-type gym.", leader:"Giovanni (Ground)" },
+      { id:"r5-town", name:"Saffron City", type:"town", x:82, y:66, desc:"The big city hub." },
+      { id:"r5-dungeon", name:"Victory Road Approach", type:"dungeon", x:50, y:86, desc:"A tough dungeon path with trainers and strong encounters." },
+      { id:"r5-gym", name:"Viridian Gym", type:"gym", x:18, y:66, desc:"Giovanni's Ground-type gym.", leader:"Giovanni (Ground)" },
       { id:"r5-grass2", name:"Route 23 Tall Grass", type:"tall-grass", x:18, y:36, desc:"Wild Pokemon on the way to the Plateau." }
     ]
   },
@@ -95,9 +95,9 @@
     locations: [
       { id:"r6-center", name:"Indigo Pokemon Center", type:"pokemon-center", x:50, y:16, desc:"Final stop before the Elite 4 run." },
       { id:"r6-e1", name:"Lorelei", type:"elite4", x:82, y:36, desc:"Elite 4 member #1.", leader:"Lorelei (Ice/Water)" },
-      { id:"r6-e2", name:"Bruno", type:"elite4", x:82, y:56, desc:"Elite 4 member #2.", leader:"Bruno (Fighting)" },
-      { id:"r6-e3", name:"Agatha", type:"elite4", x:50, y:76, desc:"Elite 4 member #3.", leader:"Agatha (Ghost/Poison)" },
-      { id:"r6-e4", name:"Lance", type:"elite4", x:18, y:56, desc:"Elite 4 member #4.", leader:"Lance (Dragon)" },
+      { id:"r6-e2", name:"Bruno", type:"elite4", x:82, y:66, desc:"Elite 4 member #2.", leader:"Bruno (Fighting)" },
+      { id:"r6-e3", name:"Agatha", type:"elite4", x:50, y:86, desc:"Elite 4 member #3.", leader:"Agatha (Ghost/Poison)" },
+      { id:"r6-e4", name:"Lance", type:"elite4", x:18, y:66, desc:"Elite 4 member #4.", leader:"Lance (Dragon)" },
       { id:"r6-champ", name:"Champion Blue", type:"elite4", x:18, y:36, desc:"Final champion fight.", leader:"Champion Blue (Mixed)" }
     ]
   }
@@ -274,9 +274,9 @@ function slotToPercent(index) {
   const slots = [
     {x:50, y:16},
     {x:82, y:36},
-    {x:82, y:56},
-    {x:50, y:76},
-    {x:18, y:56},
+    {x:82, y:66},
+    {x:50, y:86},
+    {x:18, y:66},
     {x:18, y:36}
   ];
   return slots[index] || {x:50,y:50};
