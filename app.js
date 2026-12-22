@@ -335,18 +335,12 @@ function renderLocations(r) {
     node.style.left = loc.x + '%';
     node.style.top = loc.y + '%';
     node.dataset.id = loc.id;
-    const seed = state.seedCounts[loc.id] ?? 0;
-    let foot = '';
-    if (loc.type === 'tall-grass') foot = `Seeds: ${seed} face-down`;
-    else if (loc.type === 'dungeon' || loc.type === 'gym') foot = `Seeded encounter (${seed})`;
-    else if (loc.type === 'elite4') foot = loc.leader || 'Boss fight';
-    else if (loc.type === 'pokemon-center') foot = 'Heal / refresh';
-    else foot = 'Route hub';
     node.innerHTML = `
       <div class="loc-art">${locArt(loc.type)}</div>
-      <div class="loc-type">${loc.type.replace('-', ' ')}</div>
-      <div class="loc-name">${loc.name}</div>
-      <div class="loc-foot">${foot}</div>
+      <div class="loc-overlay">
+        <div class="loc-type">${loc.type.replace('-', ' ')}</div>
+        <div class="loc-name">${loc.name}</div>
+      </div>
     `;
     node.addEventListener('click', () => openModal(loc.id));
     els.locationsLayer.appendChild(node);

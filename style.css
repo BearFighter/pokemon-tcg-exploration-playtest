@@ -62,12 +62,12 @@ select { min-width:170px; }
 .locations-layer { z-index:2; }
 .tokens-layer { z-index:4; pointer-events:none; }
 .loc-card {
-  position:absolute; width:150px; transform:translate(-50%,-50%);
-  background:rgba(24,34,28,0.92); border:2px solid #7fa889; border-radius:14px;
-  padding:7px; cursor:pointer; box-shadow:0 8px 18px rgba(0,0,0,0.28);
-  transition:transform .08s ease, filter .08s ease;
+  position:absolute; width:150px; aspect-ratio:1/1; transform:translate(-50%,-50%);
+  background:#1a241d; border:3px solid #7fa889; border-radius:14px;
+  padding:0; cursor:pointer; box-shadow:0 8px 18px rgba(0,0,0,0.32);
+  transition:transform .08s ease, filter .08s ease; overflow:hidden;
 }
-.loc-card:hover { filter:brightness(1.08); transform:translate(-50%,-50%) scale(1.02); }
+.loc-card:hover { filter:brightness(1.06); transform:translate(-50%,-50%) scale(1.02); }
 .loc-card.tall-grass { border-color:#7fcb72; }
 .loc-card.pokemon-center { border-color:#79c9ea; }
 .loc-card.dungeon { border-color:#c8a26b; }
@@ -75,13 +75,16 @@ select { min-width:170px; }
 .loc-card.town { border-color:#c9c28a; }
 .loc-card.elite4 { border-color:#caa7f2; }
 .loc-art {
-  width:100%; aspect-ratio: 1 / 1; border-radius:10px; overflow:hidden; background:#22352a;
-  border:1px solid rgba(255,255,255,0.08); margin-bottom:8px;
+  position:absolute; inset:0; width:100%; height:100%; background:#22352a;
 }
 .loc-art svg, .loc-art img { width:100%; height:100%; display:block; object-fit:cover; object-position:center; }
-.loc-name { font-size:14px; font-weight:700; line-height:1.2; margin-bottom:4px; }
-.loc-type { font-size:10px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); }
-.loc-foot { margin-top:6px; font-size:11px; color:#e8e1a0; min-height:14px; }
+.loc-overlay {
+  position:absolute; left:0; right:0; bottom:0; padding:28px 8px 8px 8px;
+  background:linear-gradient(180deg, rgba(0,0,0,0.0) 0%, rgba(10,16,12,0.72) 35%, rgba(10,16,12,0.92) 100%);
+  text-align:left;
+}
+.loc-name { font-size:13px; font-weight:700; line-height:1.2; color:#f4f7f1; text-shadow:0 1px 3px rgba(0,0,0,0.8); }
+.loc-type { font-size:9px; text-transform:uppercase; letter-spacing:1px; color:#d6e2cf; margin-bottom:2px; text-shadow:0 1px 2px rgba(0,0,0,0.8); }
 .token {
   position:absolute; width:44px; height:44px; border-radius:50%; transform:translate(-50%,-50%);
   display:flex; align-items:center; justify-content:center; font-weight:800; color:#182218;
@@ -137,13 +140,11 @@ select { min-width:170px; }
 }
 @media (max-width: 800px) {
   .modal-body { grid-template-columns: 1fr; }
-  .loc-card { width:145px; }
-  .loc-art { height:72px; }
+  .loc-card { width:132px; }
 }
 @media (max-width: 600px) {
   .app { padding:10px; }
   h1 { font-size:24px; }
-  .loc-card { width:128px; padding:6px; }
-  .loc-name { font-size:12px; }
-  .loc-art { height:60px; }
+  .loc-card { width:118px; }
+  .loc-name { font-size:11px; }
 }
