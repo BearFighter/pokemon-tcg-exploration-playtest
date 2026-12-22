@@ -371,7 +371,7 @@ function renderArt(r) {
     ${showPaint ? `<rect width="1200" height="980" fill="url(#bggrad)"/>
     <ellipse cx="600" cy="460" rx="470" ry="330" fill="url(#glow)"/>
     <path d="M0 700 C 160 660, 280 780, 430 730 C 590 675, 700 790, 900 730 C 1020 695, 1120 750, 1200 720 L1200 980 L0 920 Z" fill="${b}" opacity="0.35"/>` : ``}
-    ${r.locations.map((l, i) => { const n = r.locations[(i + 1) % r.locations.length]; return `<line x1="${l.x*12}" y1="${l.y*9.8}" x2="${n.x*12}" y2="${n.y*9.8}" stroke="rgba(255,255,255,0.35)" stroke-width="3" stroke-dasharray="8 10"/>`; }).join('')}
+    ${[...r.locations].sort((p,q)=>Math.atan2(p.y-50, p.x-50) - Math.atan2(q.y-50, q.x-50)).map((l, i) => { const ring = [...r.locations].sort((p,q)=>Math.atan2(p.y-50, p.x-50) - Math.atan2(q.y-50, q.x-50)); const n = ring[(i + 1) % ring.length]; return `<line x1="${l.x*12}" y1="${l.y*9.8}" x2="${n.x*12}" y2="${n.y*9.8}" stroke="rgba(255,255,255,0.35)" stroke-width="3" stroke-dasharray="8 10"/>`; }).join('')}
     <text x="600" y="960" text-anchor="middle" font-size="22" fill="rgba(255,255,255,0.28)" font-family="Trebuchet MS, sans-serif">${r.name}</text>
   `;
 }
