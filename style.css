@@ -86,7 +86,7 @@ select { min-width:150px; }
 
 /* Location cards */
 .loc-card {
-  position:absolute; width:104px; aspect-ratio:1/1; transform:translate(-50%,-50%);
+  position:absolute; width:11%; min-width:88px; max-width:140px; aspect-ratio:1/1; transform:translate(-50%,-50%);
   background:#1a241d; border:3px solid #7fa889; border-radius:14px;
   padding:0; cursor:pointer; box-shadow:0 8px 18px rgba(0,0,0,0.32);
   transition:transform .08s ease, filter .08s ease; overflow:hidden;
