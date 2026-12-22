@@ -1,7 +1,7 @@
 const API = 'https://api.tcgdex.net/v2/en';
 
 const REGIONS = [
-  { id: 1, name: "Pewter / Mt. Moon", badge: "Brock (Rock)", cap: 75, capLabel: "75 HP", threshold: "20 cards", theme: ["#7bbf6a", "#3a6a46", "#8ea86a"], meta: "Starting gym area. Stage 1 wilds up to 75 HP.", typeBias: { 'tall-grass': ['Grass','Bug','Poison','Normal','Flying'], dungeon: ['Rock','Ground','Fighting','Psychic'], gym: ['Rock','Ground'] },
+  { id: 1, name: "Pewter / Mt. Moon", badge: "Brock (Rock)", cap: 75, capLabel: "75 HP", threshold: "20 cards", theme: ["#7bbf6a", "#3a6a46", "#8ea86a"], meta: "Starting gym area. Stage 1 wilds up to 75 HP.", typeBias: { 'tall-grass': ['Grass','Psychic','Colorless','Lightning'], dungeon: ['Fighting','Psychic','Colorless'], gym: ['Fighting'] },
     locations: [
       { id:"r1-center", name:"Pewter Pokemon Center", type:"pokemon-center", x:50, y:16, desc:"Heal up and reset your resources before heading back out." },
       { id:"r1-grass1", name:"Route 2 Tall Grass", type:"tall-grass", x:82, y:70, desc:"Wild Pokemon appear in the tall grass." },
@@ -10,7 +10,7 @@ const REGIONS = [
       { id:"r1-gym", name:"Pewter Gym", type:"gym", x:18, y:36, desc:"Brock's Rock-type gym.", leader:"Brock (Rock)" },
       { id:"r1-grass2", name:"Route 3 Tall Grass", type:"tall-grass", x:18, y:70, desc:"More wild Pokemon along the road." }
     ] },
-  { id: 2, name: "Cerulean / Vermilion", badge: "Misty (Water)", cap: 125, capLabel: "125 HP", threshold: "25 cards", theme: ["#6fb7e8", "#2f5f86", "#74c9c2"], meta: "Water-route hub. Wilds up to 125 HP.", typeBias: { 'tall-grass':['Water','Bug','Grass','Normal','Electric'], dungeon:['Water','Rock','Electric','Poison'], gym:['Water'] },
+  { id: 2, name: "Cerulean / Vermilion", badge: "Misty (Water)", cap: 125, capLabel: "125 HP", threshold: "25 cards", theme: ["#6fb7e8", "#2f5f86", "#74c9c2"], meta: "Water-route hub. Wilds up to 125 HP.", typeBias: { 'tall-grass':['Water','Grass','Colorless','Lightning'], dungeon:['Water','Lightning','Fighting'], gym:['Water'] },
     locations: [
       { id:"r2-center", name:"Cerulean Pokemon Center", type:"pokemon-center", x:50, y:16, desc:"Heal up and reset your resources." },
       { id:"r2-grass1", name:"Route 24 Tall Grass", type:"tall-grass", x:82, y:36, desc:"Wild Pokemon appear in the tall grass." },
@@ -19,7 +19,7 @@ const REGIONS = [
       { id:"r2-gym", name:"Cerulean Gym", type:"gym", x:18, y:70, desc:"Misty's Water-type gym.", leader:"Misty (Water)" },
       { id:"r2-grass2", name:"Route 6 Tall Grass", type:"tall-grass", x:18, y:36, desc:"Wild Pokemon along the road to Vermilion." }
     ] },
-  { id: 3, name: "Celadon / Rock Tunnel", badge: "Erika (Grass)", cap: 175, capLabel: "175 HP", threshold: "30 cards", theme: ["#8ed06a", "#4a6a3d", "#a6c86a"], meta: "Grass/cave hub. Wilds up to 175 HP.", typeBias: { 'tall-grass':['Grass','Bug','Normal','Fairy'], dungeon:['Rock','Ground','Fighting'], gym:['Grass'] },
+  { id: 3, name: "Celadon / Rock Tunnel", badge: "Erika (Grass)", cap: 175, capLabel: "175 HP", threshold: "30 cards", theme: ["#8ed06a", "#4a6a3d", "#a6c86a"], meta: "Grass/cave hub. Wilds up to 175 HP.", typeBias: { 'tall-grass':['Grass','Colorless','Fairy'], dungeon:['Fighting','Psychic','Darkness'], gym:['Grass'] },
     locations: [
       { id:"r3-center", name:"Celadon Pokemon Center", type:"pokemon-center", x:50, y:16, desc:"Heal up and reset your resources." },
       { id:"r3-grass1", name:"Route 7 Tall Grass", type:"tall-grass", x:82, y:36, desc:"Wild Pokemon appear in the tall grass." },
@@ -28,7 +28,7 @@ const REGIONS = [
       { id:"r3-gym", name:"Celadon Gym", type:"gym", x:18, y:70, desc:"Erika's Grass-type gym.", leader:"Erika (Grass)" },
       { id:"r3-grass2", name:"Route 8 Tall Grass", type:"tall-grass", x:18, y:36, desc:"Wild Pokemon along the route." }
     ] },
-  { id: 4, name: "Fuchsia / Lavender", badge: "Koga (Poison)", cap: 250, capLabel: "250 HP", threshold: "40 cards", theme: ["#b79adf", "#5a4a78", "#8fa06f"], meta: "Poison/ghost-flavor hub. Wilds up to 250 HP.", typeBias: { 'tall-grass':['Poison','Grass','Bug','Normal','Psychic'], dungeon:['Psychic','Ghost','Poison'], gym:['Poison'] },
+  { id: 4, name: "Fuchsia / Lavender", badge: "Koga (Poison)", cap: 250, capLabel: "250 HP", threshold: "40 cards", theme: ["#b79adf", "#5a4a78", "#8fa06f"], meta: "Poison/ghost-flavor hub. Wilds up to 250 HP.", typeBias: { 'tall-grass':['Psychic','Grass','Colorless','Darkness'], dungeon:['Psychic','Darkness'], gym:['Psychic','Darkness'] },
     locations: [
       { id:"r4-center", name:"Fuchsia Pokemon Center", type:"pokemon-center", x:50, y:16, desc:"Heal up and reset your resources." },
       { id:"r4-grass1", name:"Route 15 Tall Grass", type:"tall-grass", x:82, y:36, desc:"Wild Pokemon appear in the tall grass." },
@@ -37,7 +37,7 @@ const REGIONS = [
       { id:"r4-gym", name:"Fuchsia Gym", type:"gym", x:18, y:70, desc:"Koga's Poison-type gym.", leader:"Koga (Poison)" },
       { id:"r4-grass2", name:"Safari-area Tall Grass", type:"tall-grass", x:18, y:36, desc:"Dense grass with stronger wild Pokemon." }
     ] },
-  { id: 5, name: "Saffron / Cinnabar / Viridian", badge: "Giovanni (Ground)", cap: 300, capLabel: "300 HP", threshold: "40 cards", theme: ["#e3a86a", "#7a4f3a", "#c28a62"], meta: "Final gym gate before Elite 4. Wilds up to 300 HP.", typeBias: { 'tall-grass':['Ground','Fire','Normal','Fighting','Psychic'], dungeon:['Rock','Ground','Fire','Fighting'], gym:['Ground'] },
+  { id: 5, name: "Saffron / Cinnabar / Viridian", badge: "Giovanni (Ground)", cap: 300, capLabel: "300 HP", threshold: "40 cards", theme: ["#e3a86a", "#7a4f3a", "#c28a62"], meta: "Final gym gate before Elite 4. Wilds up to 300 HP.", typeBias: { 'tall-grass':['Fighting','Fire','Colorless','Psychic'], dungeon:['Fighting','Fire','Colorless'], gym:['Fighting'] },
     locations: [
       { id:"r5-center", name:"Viridian Pokemon Center", type:"pokemon-center", x:50, y:16, desc:"Last major stop before the endgame." },
       { id:"r5-grass1", name:"Route 22 Tall Grass", type:"tall-grass", x:82, y:36, desc:"Wild Pokemon appear in the tall grass." },
@@ -46,7 +46,7 @@ const REGIONS = [
       { id:"r5-gym", name:"Viridian Gym", type:"gym", x:18, y:70, desc:"Giovanni's Ground-type gym.", leader:"Giovanni (Ground)" },
       { id:"r5-grass2", name:"Route 23 Tall Grass", type:"tall-grass", x:18, y:36, desc:"Wild Pokemon on the way to the Plateau." }
     ] },
-  { id: 6, name: "Indigo Plateau", badge: "Elite 4 + Champion", cap: 9999, capLabel: "Anything left", threshold: "40 cards", theme: ["#c9a7ff", "#5a4a86", "#7a8ad0"], meta: "Elite 4 run. No Pokemon Center healing between fights. KO restarts run.", typeBias: { elite4:['Ice','Water','Fighting','Psychic','Ghost','Poison','Dragon','Normal'] },
+  { id: 6, name: "Indigo Plateau", badge: "Elite 4 + Champion", cap: 9999, capLabel: "Anything left", threshold: "40 cards", theme: ["#c9a7ff", "#5a4a86", "#7a8ad0"], meta: "Elite 4 run. No Pokemon Center healing between fights. KO restarts run.", typeBias: { elite4:['Water','Fighting','Psychic','Dragon','Darkness','Colorless','Fire'] },
     locations: [
       { id:"r6-center", name:"Indigo Pokemon Center", type:"pokemon-center", x:50, y:16, desc:"Final stop before the Elite 4 run." },
       { id:"r6-e1", name:"Lorelei", type:"elite4", x:82, y:36, desc:"Elite 4 member #1.", leader:"Lorelei (Ice/Water)" },
@@ -1873,7 +1873,7 @@ function init() {
   els.regionSelect.addEventListener('change', e => { state.regionIndex = +e.target.value; resetHub(); });
   els.playerCount.addEventListener('change', e => { state.playerCount = +e.target.value; ensurePlayers(); resetHub(); renderPlayer(); });
   els.resetBtn.addEventListener('click', resetHub);
-  els.newGameBtn.addEventListener('click', newDigitalGame);
+  els.newGameBtn.addEventListener('click', () => { if (confirm('Start a new digital game? This resets player cards/state.')) newDigitalGame(); });
   els.prevPrompt.addEventListener('click', () => { state.promptIndex = (state.promptIndex - 1 + PROMPTS.length) % PROMPTS.length; renderPrompt(); });
   els.nextPrompt.addEventListener('click', () => { state.promptIndex = (state.promptIndex + 1) % PROMPTS.length; renderPrompt(); });
   els.modalClose.addEventListener('click', closeModal);
@@ -1897,6 +1897,31 @@ function init() {
 
   els.searchBtn.addEventListener('click', doSearch);
   els.searchName.addEventListener('keydown', (e)=>{ if(e.key==='Enter') doSearch(); });
+
+    const quickStarterBtn = document.getElementById('quickStarterBtn');
+  if (quickStarterBtn) quickStarterBtn.addEventListener('click', async () => {
+    const p = activePlayer();
+    if (p.active || p.hand.length || p.deck.length) { if(!confirm('Player already has cards. Quick starter will add to current state. Continue?')) return; }
+    const name = window.prompt('Starter Pokemon name (e.g. Charmander, Squirtle, Bulbasaur):','Squirtle');
+    if (!name) return;
+    try {
+      els.seedStatus.textContent = 'Setting up starter...';
+      const results = await searchCardsApi({name: name.trim(), stage: 'Basic'});
+      if (!results || !results.length) { log('No starter Pokemon found for "'+name+'".'); els.seedStatus.textContent='Starter not found.'; return; }
+      const full = await getCardDetail(results[0].id);
+      const card = makeCardInstance(full);
+      if (!p.active && !playerHasPokemon(p, card)) { p.active = card; log(`${p.name} chose ${card.name} as starter.`); }
+      else { p.hand.push(card); log(`Added ${card.name} to hand.`); }
+      const type = (card.types && card.types[0]) || 'Colorless';
+      let img = null; try { img = await findEnergyCardImage(type); } catch {}
+      for (let i=0;i<6;i++){ const e=makeEnergyCard(type); if(img) e.image=img; p.deck.push(e); }
+      p.deck = shuffle(p.deck);
+      drawCards(p,5);
+      log(`${p.name} starter ready: ${card.name} + 6 ${type} Energy + drew to 5.`);
+      els.seedStatus.textContent = 'Starter ready.';
+      renderPlayer();
+    } catch(e) { log('Starter setup failed: '+e.message); els.seedStatus.textContent='Starter failed.'; }
+  });
 
   els.addEnergyBtn.addEventListener('click', async () => {
     const p = activePlayer();
