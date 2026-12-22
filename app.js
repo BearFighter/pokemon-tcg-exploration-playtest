@@ -219,75 +219,19 @@ function locationRules(region, loc) {
   }
 }
 
+const ART = {
+  'tall-grass': 'tallgrass.jpeg',
+  'pokemon-center': 'pokemoncenter.jpeg',
+  'dungeon': 'dungeon.jpeg',
+  'gym': 'gym.jpeg',
+  'town': 'pewtertown.jpeg',
+  'elite4': 'gym.jpeg'
+};
+
 function locArt(type) {
-  const common = (inner) => `<svg viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
-  if (type === 'tall-grass') return common(`
-    <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#9fd7ff"/><stop offset="100%" stop-color="#dff3ff"/></linearGradient></defs>
-    <rect width="200" height="120" fill="url(#sky)"/>
-    <rect y="72" width="200" height="48" fill="#6db85f"/>
-    <rect y="86" width="200" height="34" fill="#58a34d"/>
-    <circle cx="160" cy="28" r="10" fill="#ffe36f"/>
-    <g fill="#3f8f3a">
-      <path d="M20 92 l10-38 10 38z"/><path d="M38 94 l12-46 12 46z"/><path d="M60 92 l10-34 10 34z"/>
-      <path d="M82 96 l14-52 14 52z"/><path d="M110 92 l10-36 10 36z"/><path d="M130 95 l13-48 13 48z"/>
-      <path d="M156 92 l10-34 10 34z"/><path d="M172 94 l9-28 9 28z"/>
-    </g>
-    <g fill="#7fd06a" opacity="0.9">
-      <path d="M28 92 l8-28 8 28z"/><path d="M92 96 l10-38 10 38z"/><path d="M142 94 l8-30 8 30z"/>
-    </g>`);
-  if (type === 'pokemon-center') return common(`
-    <defs><linearGradient id="sky2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#bfe9ff"/><stop offset="100%" stop-color="#eef9ff"/></linearGradient></defs>
-    <rect width="200" height="120" fill="url(#sky2)"/>
-    <rect y="84" width="200" height="36" fill="#8ccf7a"/>
-    <rect x="45" y="48" width="110" height="46" rx="6" fill="#f5f3ef"/>
-    <rect x="45" y="48" width="110" height="10" rx="6" fill="#e65a5a"/>
-    <path d="M38 52 L100 20 L162 52 Z" fill="#e65a5a"/>
-    <rect x="92" y="70" width="16" height="24" rx="2" fill="#8fd3f5"/>
-    <circle cx="100" cy="52" r="10" fill="#fff" stroke="#d84a4a" stroke-width="3"/>
-    <circle cx="100" cy="52" r="3" fill="#fff" stroke="#d84a4a" stroke-width="2"/>
-    <line x1="90" y1="52" x2="110" y2="52" stroke="#d84a4a" stroke-width="3"/>
-    <rect x="58" y="68" width="18" height="14" rx="2" fill="#bde7ff"/>
-    <rect x="124" y="68" width="18" height="14" rx="2" fill="#bde7ff"/>`);
-  if (type === 'dungeon') return common(`
-    <defs><linearGradient id="sky3" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#8aa0b8"/><stop offset="100%" stop-color="#c7d2db"/></linearGradient></defs>
-    <rect width="200" height="120" fill="url(#sky3)"/>
-    <path d="M0 90 L35 55 L70 72 L105 38 L145 68 L200 50 L200 120 L0 120 Z" fill="#7a7f86"/>
-    <path d="M0 120 L0 95 L30 78 L60 92 L95 70 L130 90 L170 76 L200 92 L200 120 Z" fill="#656a72"/>
-    <path d="M82 120 L82 82 C82 66 118 66 118 82 L118 120 Z" fill="#2f3238"/>
-    <path d="M88 120 L88 86 C88 74 112 74 112 86 L112 120 Z" fill="#1f2228"/>
-    <rect y="108" width="200" height="12" fill="#5a8d55"/>`);
-  if (type === 'gym') return common(`
-    <defs><linearGradient id="sky4" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffe7a8"/><stop offset="100%" stop-color="#fff6da"/></linearGradient></defs>
-    <rect width="200" height="120" fill="url(#sky4)"/>
-    <rect y="84" width="200" height="36" fill="#8bc275"/>
-    <rect x="42" y="46" width="116" height="48" rx="4" fill="#efe6d8"/>
-    <path d="M34 50 L100 18 L166 50 Z" fill="#6a8fc8"/>
-    <rect x="90" y="68" width="20" height="26" rx="2" fill="#8a6a4f"/>
-    <rect x="56" y="60" width="18" height="18" rx="2" fill="#bde3ff"/>
-    <rect x="126" y="60" width="18" height="18" rx="2" fill="#bde3ff"/>
-    <circle cx="100" cy="44" r="8" fill="#f2c94c" stroke="#b8891f" stroke-width="2"/>
-    <text x="100" y="47" text-anchor="middle" font-size="8" font-family="Trebuchet MS" fill="#7a5a10">GYM</text>`);
-  if (type === 'town') return common(`
-    <defs><linearGradient id="sky5" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#bfe6ff"/><stop offset="100%" stop-color="#eef9ff"/></linearGradient></defs>
-    <rect width="200" height="120" fill="url(#sky5)"/>
-    <rect y="84" width="200" height="36" fill="#7fc06e"/>
-    <rect x="20" y="62" width="38" height="28" fill="#f2d9b8"/><path d="M16 62 L39 42 L62 62 Z" fill="#d9786a"/>
-    <rect x="68" y="54" width="46" height="36" fill="#f5efe6"/><path d="M62 54 L91 30 L120 54 Z" fill="#7aa6d8"/>
-    <rect x="128" y="64" width="34" height="26" fill="#ecdcc8"/><path d="M124 64 L145 46 L166 64 Z" fill="#cf7f6f"/>
-    <rect x="86" y="74" width="10" height="16" fill="#8a6a4f"/>
-    <rect x="34" y="72" width="8" height="8" fill="#bde7ff"/><rect x="141" y="74" width="8" height="8" fill="#bde7ff"/>`);
-  if (type === 'elite4') return common(`
-    <defs><linearGradient id="sky6" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#d8c7ff"/><stop offset="100%" stop-color="#f4efff"/></linearGradient></defs>
-    <rect width="200" height="120" fill="url(#sky6)"/>
-    <rect y="86" width="200" height="34" fill="#9a93b8"/>
-    <rect x="55" y="44" width="90" height="46" fill="#ece8f6"/>
-    <path d="M45 48 L100 18 L155 48 Z" fill="#7a6bb0"/>
-    <rect x="68" y="58" width="10" height="32" fill="#cfc7e8"/>
-    <rect x="95" y="58" width="10" height="32" fill="#cfc7e8"/>
-    <rect x="122" y="58" width="10" height="32" fill="#cfc7e8"/>
-    <rect x="90" y="72" width="20" height="18" fill="#8a7ac0"/>
-    <circle cx="100" cy="42" r="6" fill="#ffd86a"/>`);
-  return common(`<rect width="200" height="120" fill="#777"/>`);
+  const src = ART[type];
+  if (src) return `<img src="${src}" alt="${type}" />`;
+  return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><rect width="200" height="200" fill="#556"/></svg>`;
 }
 
 function init() {
@@ -348,10 +292,22 @@ function render() {
 }
 
 function renderArt(r) {
+  // Background image: use region1 art for region 1; fall back to gradient for others.
+  const bg = document.getElementById('boardBg');
+  const overlay = document.querySelector('.board-overlay');
+  if (r.id === 1) {
+    bg.style.display = '';
+    bg.src = 'region1.jpeg';
+    overlay.style.display = '';
+  } else {
+    bg.style.display = 'none';
+    overlay.style.display = 'none';
+  }
   const [a,b,c] = r.theme;
+  const showPaint = r.id !== 1;
   els.boardArt.innerHTML = `
     <defs>
-      <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <linearGradient id="bggrad" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="${a}" stop-opacity="0.55"/>
         <stop offset="100%" stop-color="${b}" stop-opacity="0.75"/>
       </linearGradient>
@@ -360,16 +316,11 @@ function renderArt(r) {
         <stop offset="100%" stop-color="${c}" stop-opacity="0"/>
       </radialGradient>
     </defs>
-    <rect width="1200" height="760" fill="url(#bg)"/>
+    ${showPaint ? `<rect width="1200" height="760" fill="url(#bggrad)"/>
     <ellipse cx="600" cy="390" rx="470" ry="290" fill="url(#glow)"/>
-    <path d="M0 560 C 160 520, 280 640, 430 590 C 590 535, 700 650, 900 590 C 1020 555, 1120 610, 1200 580 L1200 760 L0 760 Z" fill="${b}" opacity="0.35"/>
-    <path d="M70 150 C 200 90, 340 110, 460 160 C 580 210, 710 130, 860 160 C 960 180, 1040 150, 1130 170" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="14" stroke-linecap="round"/>
-    <path d="M150 620 C 280 560, 390 590, 500 550 C 640 500, 760 560, 900 520 C 980 498, 1050 520, 1120 500" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="10" stroke-linecap="round"/>
-    ${r.locations.map(l => `<line x1="${l.x*12}" y1="${l.y*7.6}" x2="${nearestCenterX(r,l)*12}" y2="${nearestCenterY(r,l)*7.6}" stroke="rgba(255,255,255,0.13)" stroke-width="3" stroke-dasharray="8 10"/>`).join('')}
-    <g fill="rgba(255,245,200,0.12)">
-      <circle cx="120" cy="120" r="28"/><circle cx="1080" cy="110" r="24"/><circle cx="1080" cy="640" r="34"/><circle cx="120" cy="640" r="26"/>
-    </g>
-    <text x="600" y="735" text-anchor="middle" font-size="22" fill="rgba(255,255,255,0.22)" font-family="Trebuchet MS, sans-serif">${r.name}</text>
+    <path d="M0 560 C 160 520, 280 640, 430 590 C 590 535, 700 650, 900 590 C 1020 555, 1120 610, 1200 580 L1200 760 L0 760 Z" fill="${b}" opacity="0.35"/>` : ``}
+    ${r.locations.map(l => `<line x1="${l.x*12}" y1="${l.y*7.6}" x2="${nearestCenterX(r,l)*12}" y2="${nearestCenterY(r,l)*7.6}" stroke="rgba(255,255,255,0.22)" stroke-width="3" stroke-dasharray="8 10"/>`).join('')}
+    <text x="600" y="735" text-anchor="middle" font-size="22" fill="rgba(255,255,255,0.35)" font-family="Trebuchet MS, sans-serif">${r.name}</text>
   `;
 }
 
