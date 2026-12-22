@@ -21,7 +21,7 @@ body {
     radial-gradient(800px 400px at 85% 10%, #8a2f2f 0%, transparent 60%),
     linear-gradient(180deg, #1a2442 0%, #12182b 100%);
 }
-.app { max-width: 1760px; margin: 0 auto; padding: 14px 18px 18px; }
+.app { max-width: 1760px; margin: 0 auto; padding: 14px 18px 18px; overflow-x:auto; }
 .topbar { display:flex; justify-content:space-between; gap:16px; align-items:flex-end; flex-wrap:wrap; margin-bottom:10px; }
 .eyebrow { font-size:11px; letter-spacing:1.5px; text-transform:uppercase; color:var(--accent); margin-bottom:4px; }
 h1 { margin:0; font-size:30px; line-height:1.1; }
@@ -72,7 +72,7 @@ select { min-width:150px; }
 .muted-chip { background:#263253; border-color:#4a5f8f; color:var(--muted); }
 .muted-chip strong { color:#f3f6ff; }
 .board {
-  position:relative; width:100%; aspect-ratio: 1200 / 980; overflow:hidden;
+  position:relative; width:100%; min-width: 900px; aspect-ratio: 1200 / 980; overflow:hidden;
   border-radius:18px; border:1px solid #6f8fe0; background:#24345f;
 }
 .board-bg {
