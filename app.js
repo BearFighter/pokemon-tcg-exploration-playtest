@@ -134,6 +134,7 @@ const state = {
   currentWild: null, // { card, damage, locId }
   log: [],
   seedMode: 'lore', // 'lore' | 'chaos' (collection mode concept only)
+  pendingAction: null, // 'move' | 'attack' | 'heroic' | null
   dragging: null,
   dragOffset: {x:0,y:0}
 };
@@ -297,9 +298,12 @@ function log(msg) {
 }
 
 function renderLog() {
-  els.battleLog.innerHTML = state.log.length
+  const html = state.log.length
     ? state.log.map(l => `<div class="log-line">${escapeHtml(l)}</div>`).join('')
     : `<div class="log-line muted">Battle/event log will appear here.</div>`;
+  if (els.battleLog) els.battleLog.innerHTML = html;
+  const j = document.getElementById('journeyLog');
+  if (j) j.innerHTML = html;
 }
 
 async function fetchJson(url) {
@@ -1183,6 +1187,9 @@ function renderPlayer() {
   renderPool();
   renderWild();
   renderLog();
+  renderLocationSummary();
+  updateTokenUI();
+  renderBattleActive();
 }
 
 function renderPokemonCardLarge(card, isActive) {
@@ -1271,29 +1278,156 @@ function renderPool() {
   const pool = locId ? getPool(locId) : [];
   els.poolCount.textContent = String(pool.length);
   const loc = locId ? getLocation(locId) : null;
-  els.encounterLocationLabel.textContent = loc ? `${loc.name} (${loc.type.replace('-', ' ')})` : 'Select a location on the board to see/seed its wild pool.';
+  els.encounterLocationLabel.textContent = loc ? `${loc.name}` : 'No active encounter.';
   if (!locId) { els.poolCards.innerHTML = `<div class="muted small">Select a location.</div>`; return; }
-  if (!pool.length) { els.poolCards.innerHTML = `<div class="muted small">Pool empty. Use "Seed wild pool..." or add cards from search.</div>`; return; }
-  // show face-down-ish list (names) to honor "face-down" rule, but allow click to inspect for digital playtest
-  els.poolCards.innerHTML = pool.slice(0, 12).map((c, i) => `
-    <button class="hand-card pool-card" data-pool-uid="${escapeHtml(c.uid)}" title="Click to inspect / make current wild">
-      <div class="hand-card-art">${cardImageHtml(c)}</div>
-      <div class="hand-card-name">${escapeHtml(c.name)}</div>
-      <div class="hand-card-meta">${escapeHtml(c.stage||'')} · HP ${escapeHtml(String(c.hp||'-'))}</div>
-    </button>
+  if (!pool.length) { els.poolCards.innerHTML = `<div class="muted small">No hidden encounters left here. Investigate to refill (auto-seeds).</div>`; return; }
+  // Hidden pool: do not reveal card identities. Show face-down markers only.
+  els.poolCards.innerHTML = pool.slice(0, 12).map((_, i) => `
+    <div class="mystery-card" title="Hidden encounter">
+      <div class="mystery-card-inner">?</div>
+      <div class="mystery-card-label">Wild</div>
+    </div>
   `).join('') + (pool.length > 12 ? `<div class="muted small" style="align-self:center;">+${pool.length-12} more...</div>` : '');
-  els.poolCards.querySelectorAll('[data-pool-uid]').forEach(el => {
-    el.addEventListener('click', () => {
-      const poolArr = getPool(locId);
-      const idx = poolArr.findIndex(x=>x.uid===el.dataset.poolUid);
-      if (idx < 0) return;
-      const [card] = poolArr.splice(idx,1);
-      card.damage = 0;
-      state.currentWild = { card, locId };
-      log(`Selected ${card.name} from pool as current wild.`);
-      renderPool(); renderWild();
-    });
+}
+
+function renderBattleActive() {
+  const el = document.getElementById('battleActiveSlot');
+  if (!el) return;
+  const p = activePlayer();
+  el.innerHTML = p && p.active ? renderPokemonCardLarge(p.active, true) : '<div class="empty-slot">No active Pokemon. Go to Party to set one.</div>';
+  // wire controls inside battle active slot too
+  const d10 = el.querySelector('#dmgActive10');
+  const d30 = el.querySelector('#dmgActive30');
+  const h10 = el.querySelector('#healActive10');
+  const promo = el.querySelector('#promoteBenchBtn');
+  const open = el.querySelector('#openActiveCardBtn');
+  if (d10) d10.onclick = () => addDamageToActive(p, 10);
+  if (d30) d30.onclick = () => addDamageToActive(p, 30);
+  if (h10) h10.onclick = () => healActive(p, 10);
+  if (promo) promo.onclick = () => promoteFirstBench(p);
+  if (open && p.active) open.onclick = () => openCardModal(p.active, 'active');
+  const art = el.querySelector('#activeArtClick');
+  if (art && p.active) art.onclick = () => openCardModal(p.active, 'active');
+  el.querySelectorAll('[data-atk-idx]').forEach(btn => {
+    btn.addEventListener('click', () => { const idx = Number(btn.dataset.atkIdx); activeAttack(idx); });
   });
+}
+
+function nearestLocationIdForPlayer(pIndex=state.activePlayer) {
+  const tok = state.tokens[pIndex];
+  const r = currentRegion();
+  if (!tok || !r) return null;
+  let best=null, bestD=Infinity;
+  r.locations.forEach(loc => { const d = Math.hypot(tok.x-loc.x, tok.y-loc.y); if(d<bestD){bestD=d; best=loc.id;} });
+  return best;
+}
+function isAdjacent(locAId, locBId) {
+  const r=currentRegion();
+  const ids=r.locations.map(l=>l.id);
+  const a=ids.indexOf(locAId), b=ids.indexOf(locBId);
+  if(a<0||b<0) return false;
+  const n=ids.length;
+  return b === (a+1)%n || b === (a-1+n)%n; // ring adjacency (matches board)
+}
+function movePlayerToLocation(pIndex, locId) {
+  const tok = state.tokens[pIndex];
+  const loc = getLocation(locId);
+  if (!tok || !loc) return;
+  tok.x = loc.x; tok.y = loc.y - 6;
+  resolveOverlaps();
+  renderTokens();
+}
+function startEncounterAtLocation(locId) {
+  const loc = getLocation(locId);
+  if (!loc) return;
+  if (!hasSeedPool(loc) || loc.type === 'elite4') {
+    if (loc.type === 'elite4') { log('Elite 4: build/seed this encounter manually (boss fight).'); showScreen('combat-screen'); }
+    else { log('No wild encounter here. Use Pokemon Center or travel.'); }
+    return;
+  }
+  const pool = getPool(locId);
+  if (pool.length === 0) {
+    // auto-seed hidden pool then reveal
+    seedLocationPool(locId).then(() => {
+      if (getPool(locId).length > 0) revealWild(locId);
+    });
+    return;
+  }
+  revealWild(locId);
+}
+
+function handleLocationClick(locId) {
+  const p = activePlayer();
+  const loc = getLocation(locId);
+  if (!loc) return;
+  state.selectedLocationId = locId;
+  renderLocations(currentRegion());
+  renderLocationSummary();
+
+  if (state.pendingAction === 'move' || state.pendingAction === 'wild') {
+    const from = nearestLocationIdForPlayer(state.activePlayer);
+    if (from && !isAdjacent(from, locId) && from !== locId) { log('Move must be to an adjacent location.'); return; }
+    if (from === locId) { log('Already there.'); return; }
+    if (p.actionTokens <= 0) { log('No action tokens.'); state.pendingAction=null; updateTokenUI(); return; }
+    p.actionTokens -= 1;
+    movePlayerToLocation(state.activePlayer, locId);
+    log(`${p.name} moved to ${loc.name}.`);
+    state.pendingAction = null;
+    renderPlayer();
+    return;
+  }
+
+  if (state.pendingAction === 'attack') {
+    if (p.actionTokens <= 0) { log('No action tokens.'); state.pendingAction=null; updateTokenUI(); return; }
+    p.actionTokens -= 1;
+    state.pendingAction = null;
+    log(`${p.name} used Attack action at ${loc.name}.`);
+    renderPlayer();
+    startEncounterAtLocation(locId);
+    return;
+  }
+
+  if (state.pendingAction === 'heroic') {
+    if (p.actionTokens <= 0) { log('No action tokens.'); state.pendingAction=null; updateTokenUI(); return; }
+    if (loc.type === 'pokemon-center') {
+      p.actionTokens -= 1; state.pendingAction=null; renderPlayer(); pokemonCenter(p); log(`${p.name} used Heroic Action at Pokemon Center.`); return;
+    }
+    // heroic can also start interaction/catch context; for now start encounter as interaction
+    p.actionTokens -= 1;
+    state.pendingAction = null;
+    log(`${p.name} used Heroic Action at ${loc.name}.`);
+    renderPlayer();
+    if (hasSeedPool(loc)) startEncounterAtLocation(locId);
+    return;
+  }
+
+  // no pending action: just inspect
+  renderLocationSummary();
+}
+
+function renderLocationSummary() {
+  const el = document.getElementById('locationSummary');
+  const nameEl = document.getElementById('selectedLocationName');
+  if (!el) return;
+  const loc = state.selectedLocationId ? getLocation(state.selectedLocationId) : null;
+  const r = currentRegion();
+  if (!loc) { if(nameEl) nameEl.textContent='Select a location'; el.innerHTML = '<p class="muted">Tap a map location to see what you can do there.</p>'; return; }
+  if(nameEl) nameEl.textContent = loc.name;
+  const pool = getPool(loc.id);
+  const poolLine = hasSeedPool(loc) && loc.type !== 'elite4' ? `<div class="summary-line"><strong>Wild encounters:</strong> ${pool.length} unknown</div>` : '';
+  const obj = {
+    'tall-grass': 'Wild grass. Spend an Attack action to encounter a hidden wild Pokemon.',
+    'pokemon-center': 'Heal up. Use Pokemon Center to restore discard to deck and refresh potions.',
+    'dungeon': 'Dungeon with trainers/wilds. Spend Attack to encounter. (3 trainers before gym leader.)',
+    'gym': `Gym (${loc.leader||r.badge}). Beat 3 dungeon trainers + 3 gym trainers + deck threshold ${r.threshold}, then challenge leader.`,
+    'town': 'Safe stop. Plan your route.',
+    'elite4': `Boss fight: ${loc.leader||loc.name}. No Pokemon Center healing between Elite 4 fights.`
+  }[loc.type] || 'Location.';
+  el.innerHTML = `
+    <div class="summary-type">${escapeHtml(loc.type.replace('-',' '))}</div>
+    <p class="summary-text">${escapeHtml(obj)}</p>
+    ${poolLine}
+  `;
 }
 
 function renderWild() {
@@ -1718,7 +1852,7 @@ function renderLocations(r) {
         ${hasSeedPool(loc) && loc.type !== 'elite4' ? `<div class="loc-pool-count">pool ${poolCount}</div>` : ''}
       </div>
     `;
-    node.addEventListener('click', () => { state.selectedLocationId = loc.id; renderLocations(currentRegion()); renderPool(); openLocationModal(loc.id); });
+    node.addEventListener('click', () => { handleLocationClick(loc.id); });
     els.locationsLayer.appendChild(node);
   });
 }
@@ -1792,10 +1926,11 @@ function startDrag(e, tokenId) {
 }
 
 function renderPrompt() {
-  const p = PROMPTS[state.promptIndex];
-  els.promptTitle.textContent = p.title;
-  els.promptText.textContent = p.text;
-  els.stepCounter.textContent = `${state.promptIndex + 1} / ${PROMPTS.length}`;
+  const pr = PROMPTS[state.promptIndex];
+  if (!pr) return;
+  if (els.promptTitle) els.promptTitle.textContent = pr.title;
+  if (els.promptText) els.promptText.textContent = pr.text;
+  if (els.stepCounter) els.stepCounter.textContent = `${state.promptIndex + 1} / ${PROMPTS.length}`;
 }
 async function doSearch() {
   const name = els.searchName.value.trim();
@@ -1874,8 +2009,8 @@ function init() {
   els.playerCount.addEventListener('change', e => { state.playerCount = +e.target.value; ensurePlayers(); resetHub(); renderPlayer(); });
   els.resetBtn.addEventListener('click', resetHub);
   els.newGameBtn.addEventListener('click', () => { if (confirm('Start a new digital game? This resets player cards/state.')) newDigitalGame(); });
-  els.prevPrompt.addEventListener('click', () => { state.promptIndex = (state.promptIndex - 1 + PROMPTS.length) % PROMPTS.length; renderPrompt(); });
-  els.nextPrompt.addEventListener('click', () => { state.promptIndex = (state.promptIndex + 1) % PROMPTS.length; renderPrompt(); });
+  if (els.prevPrompt) els.prevPrompt.addEventListener('click', () => { state.promptIndex = (state.promptIndex - 1 + PROMPTS.length) % PROMPTS.length; renderPrompt(); });
+  if (els.nextPrompt) els.nextPrompt.addEventListener('click', () => { state.promptIndex = (state.promptIndex + 1) % PROMPTS.length; renderPrompt(); });
   els.modalClose.addEventListener('click', closeModal);
   els.modalBackdrop.addEventListener('click', (e) => { if (e.target === els.modalBackdrop) closeModal(); });
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
@@ -1883,7 +2018,35 @@ function init() {
   els.activePlayerSelect.addEventListener('change', e => { state.activePlayer = +e.target.value; renderPlayer(); });
   els.drawBtn.addEventListener('click', () => { const p=activePlayer(); const need=Math.max(0,5-p.hand.length); if(need===0){ log(`${p.name} already has 5+ cards in hand.`); return; } const d=drawCards(p,need); log(`${p.name} drew to 5 (${d.length} card(s)).`); });
   els.addActionTokenBtn.addEventListener('click', () => { const p=activePlayer(); p.actionTokens++; log(`${p.name} gained +1 action token (manual).`); renderPlayer(); });
-  els.spendActionTokenBtn.addEventListener('click', () => spendActionToken(activePlayer()));
+  if (els.spendActionTokenBtn) els.spendActionTokenBtn.addEventListener('click', () => spendActionToken(activePlayer()));
+  const spendMoveBtn = document.getElementById('spendMoveBtn');
+  const spendAttackBtn = document.getElementById('spendAttackBtn');
+  const spendHeroicBtn = document.getElementById('spendHeroicBtn');
+  const spendWildBtn = document.getElementById('spendWildBtn');
+  if (spendMoveBtn) spendMoveBtn.addEventListener('click', () => {
+    const p=activePlayer(); if(!p||p.actionTokens<=0){ log('No action tokens. Discard a card for tokens first.'); return; }
+    state.pendingAction = 'move'; updateTokenUI(); log(`${p.name} prepared Move (tap an adjacent location). Token will be spent on move.`);
+  });
+  if (spendAttackBtn) spendAttackBtn.addEventListener('click', () => {
+    const p=activePlayer(); if(!p||p.actionTokens<=0){ log('No action tokens.'); return; }
+    state.pendingAction = 'attack'; updateTokenUI(); log(`${p.name} prepared Attack (tap a location to start encounter). Token will be spent on encounter.`);
+  });
+  if (spendHeroicBtn) spendHeroicBtn.addEventListener('click', () => {
+    const p=activePlayer(); if(!p||p.actionTokens<=0){ log('No action tokens.'); return; }
+    state.pendingAction = 'heroic'; updateTokenUI(); log(`${p.name} prepared Heroic Action (tap location to interact). Token will be spent.`);
+  });
+  if (spendWildBtn) spendWildBtn.addEventListener('click', () => {
+    const p=activePlayer(); if(!p||p.actionTokens<=0){ log('No action tokens.'); return; }
+    state.pendingAction = 'wild'; updateTokenUI(); log(`${p.name} prepared Wild action (acts as Move/Attack/Heroic). Tap a location.`);
+  });
+  const locationActionBtn = document.getElementById('locationActionBtn');
+  if (locationActionBtn) locationActionBtn.addEventListener('click', () => {
+    if (!state.selectedLocationId) { log('Select a location first.'); return; }
+    // default investigate = start encounter (uses no token automatically; player should spend Attack/Heroic)
+    startEncounterAtLocation(state.selectedLocationId);
+  });
+  const runBtn = document.getElementById('runBtn');
+  if (runBtn) runBtn.addEventListener('click', () => { if(state.currentWild){ wildEscapes(); showScreen('map-screen'); } else { showScreen('map-screen'); } });
   els.pokemonCenterBtn.addEventListener('click', () => pokemonCenter(activePlayer()));
   const healBattleBtn = document.getElementById('healBattleBtn');
   if (healBattleBtn) healBattleBtn.addEventListener('click', () => healBetweenBattles(activePlayer()));
@@ -1963,6 +2126,23 @@ function init() {
   resetHub();
   renderPlayer();
   log('Ready. Use "New digital game" to reset, or start by searching for a starter Pokemon.');
+}
+
+function updateTokenUI() {
+  const p = activePlayer();
+  const el = document.getElementById('tokenBankCount');
+  if (el) el.textContent = String(p ? p.actionTokens : 0);
+  const hint = document.getElementById('turnHint');
+  if (hint) {
+    if (state.pendingAction === 'move') hint.textContent = 'Move mode: tap an adjacent location to move (costs 1 action token).';
+    else if (state.pendingAction === 'attack') hint.textContent = 'Attack mode: tap your current location to start an encounter (costs 1 action token).';
+    else if (state.pendingAction === 'heroic') hint.textContent = 'Heroic mode: tap a location to interact (Pokemon Center/catch/objective). Costs 1 action token when used.';
+    else hint.textContent = 'Draw to 5. Discard cards for action tokens (Energy = 1, Pokemon = retreat cost). Then spend: Move (adjacent), Attack (start encounter), Heroic (interact/catch/heal), Wild = any.';
+  }
+  const boardHint = document.getElementById('boardHint');
+  if (boardHint) boardHint.innerHTML = state.pendingAction === 'move'
+    ? '<strong>Move mode:</strong> tap an adjacent location to travel.'
+    : 'Tap a location to inspect. Press <strong>Move</strong> then tap an adjacent location.';
 }
 
 function renderNavStatus() {

@@ -1,25 +1,46 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kanto Playtest - Pokemon TCG Exploration Game</title>
+  <title>Kanto Journey - Pokemon TCG Exploration</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <div class="eyebrow">Pokemon TCG Exploration Game</div>
+        <div class="eyebrow">Kanto Journey</div>
         <h1 id="regionName">Pewter / Mt. Moon</h1>
         <p class="subline" id="regionMeta"></p>
       </div>
       <div class="topbar-controls">
-        <label class="field">
+        <label class="field compact-field">
           <span>Subregion</span>
           <select id="regionSelect"></select>
         </label>
-        <label class="field">
+        <button id="newGameBtn" class="btn btn-ghost">New game</button>
+      </div>
+    </header>
+    <nav class="mode-nav" aria-label="Game mode">
+      <button class="mode-tab active" data-screen="map-screen">
+        <span class="mode-tab-icon">🗺️</span>
+        <span class="mode-tab-label">Journey</span>
+      </button>
+      <button class="mode-tab" data-screen="deck-screen">
+        <span class="mode-tab-icon">🎒</span>
+        <span class="mode-tab-label">Party</span>
+      </button>
+      <button class="mode-tab" data-screen="combat-screen">
+        <span class="mode-tab-icon">⚔️</span>
+        <span class="mode-tab-label">Battle</span>
+      </button>
+      <div class="mode-nav-right">
+        <label class="field inline-field compact-field">
+          <span>Player</span>
+          <select id="activePlayerSelect"></select>
+        </label>
+        <label class="field compact-field" style="min-width:72px;">
           <span>Players</span>
           <select id="playerCount">
             <option value="1">1</option>
@@ -28,53 +49,41 @@
             <option value="4">4</option>
           </select>
         </label>
-        <button id="resetBtn" class="btn">Reset hub</button>
-        <button id="newGameBtn" class="btn btn-primary">New digital game</button>
-      </div>
-    </header>
-
-    <nav class="mode-nav" aria-label="Game mode">
-      <button class="mode-tab active" data-screen="map-screen">
-        <span class="mode-tab-icon">🗺️</span>
-        <span class="mode-tab-label">Map</span>
-        <span class="mode-tab-sub">Travel & locations</span>
-      </button>
-      <button class="mode-tab" data-screen="deck-screen">
-        <span class="mode-tab-icon">🎴</span>
-        <span class="mode-tab-label">Deck & Party</span>
-        <span class="mode-tab-sub">Cards, hand, roster</span>
-      </button>
-      <button class="mode-tab" data-screen="combat-screen">
-        <span class="mode-tab-icon">⚔️</span>
-        <span class="mode-tab-label">Combat</span>
-        <span class="mode-tab-sub">Wilds, battles, catch</span>
-      </button>
-      <div class="mode-nav-right">
-        <label class="field inline-field" style="min-width:150px;">
-          <span>Active player</span>
-          <select id="activePlayerSelect"></select>
-        </label>
         <div class="nav-status" id="navStatus"></div>
       </div>
     </nav>
 
-    <!-- MAP SCREEN -->
     <section id="map-screen" class="screen active">
-      <div class="setup-bar">
-        <div class="setup-help">
-          <strong>Map:</strong> drag your trainer token to a location, then click a location tile for rules and seeding. Use Deck &amp; Party to manage cards, and Combat for encounters.
+      <div class="turn-bar panel-block">
+        <div class="turn-bar-left">
+          <div class="eyebrow">Your turn</div>
+          <div class="turn-title">Spend actions to explore</div>
+          <div class="turn-hint" id="turnHint">Draw to 5. Discard cards for action tokens (Energy = 1, Pokemon = retreat cost). Then spend: Move (adjacent), Attack (start encounter), Heroic (interact/catch/heal), Wild = any.</div>
         </div>
-        <div class="trainer-setup" id="trainerSetup"></div>
+        <div class="turn-bar-right">
+          <div class="token-bank">
+            <span class="token-bank-label">Action tokens</span>
+            <span class="token-bank-count" id="tokenBankCount">0</span>
+          </div>
+          <button id="drawBtn" class="btn btn-primary">Draw to 5</button>
+          <button id="spendMoveBtn" class="btn">Move</button>
+          <button id="spendAttackBtn" class="btn">Attack</button>
+          <button id="spendHeroicBtn" class="btn">Heroic</button>
+          <button id="spendWildBtn" class="btn btn-ghost">Wild</button>
+        </div>
       </div>
 
-      <main class="main">
+      <div class="player-status" id="playerStatus"></div>
+
+      <div class="journey-layout">
         <section class="board-panel">
           <div class="board-header">
             <div class="board-meta">
               <span class="meta-chip" id="badgePill"></span>
-              <span class="meta-chip muted-chip">Wild cap <strong id="statCap"></strong></span>
-              <span class="meta-chip muted-chip">Gym threshold <strong id="statThreshold"></strong></span>
+              <span class="meta-chip muted-chip">Cap <strong id="statCap"></strong></span>
+              <span class="meta-chip muted-chip">Goal <strong id="statThreshold"></strong></span>
             </div>
+            <div class="board-hint" id="boardHint">Tap a location to inspect. Press <strong>Move</strong> then tap an adjacent location.</div>
           </div>
           <div class="board" id="board">
             <img id="boardBg" class="board-bg" src="region1.jpeg" alt="" />
@@ -85,49 +94,52 @@
           </div>
         </section>
 
-        <aside class="prompt-panel">
-          <div class="prompt-head">
-            <div>
-              <div class="eyebrow">Turn guide</div>
-              <div class="prompt-title" id="promptTitle">Start of turn</div>
+        <aside class="side-panel">
+          <div class="panel-block">
+            <div class="panel-block-head">
+              <h3>Location</h3>
+              <div class="muted small" id="selectedLocationName">Select a location</div>
             </div>
-            <div class="step-counter" id="stepCounter">1 / 5</div>
+            <div id="locationSummary" class="location-summary">
+              <p class="muted">Tap a map location to see what you can do there.</p>
+            </div>
+            <div class="location-actions">
+              <button id="locationActionBtn" class="btn btn-primary">Investigate / Encounter</button>
+              <button id="pokemonCenterBtn" class="btn">Pokemon Center</button>
+            </div>
           </div>
-          <div class="prompt-body" id="promptText"></div>
-          <div class="prompt-actions">
-            <button id="prevPrompt" class="btn btn-ghost">Back</button>
-            <button id="nextPrompt" class="btn btn-primary">Next</button>
+
+          <div class="panel-block">
+            <div class="panel-block-head">
+              <h3>Hand <span class="count-pill" id="handCount">0</span></h3>
+              <div class="muted small">Tap a card to convert to action tokens or use it.</div>
+            </div>
+            <div id="handCards" class="card-row compact-hand"></div>
           </div>
-          <div class="quick-ref">
-            <div class="quick-ref-title">Quick ref</div>
-            <ul>
-              <li><strong>Move</strong> adjacent · <strong>Attack</strong> TCG combat · <strong>Heroic</strong> interact/catch/potion · <strong>Wild</strong> any</li>
-              <li><strong>Catch</strong> instead of attack: discard 1 Energy, flip coin (half HP = reroll failed flip once)</li>
-              <li><strong>Tokens</strong>: discard Energy = 1, Pokemon = retreat cost</li>
-            </ul>
+
+          <div class="panel-block log-block">
+            <div class="panel-block-head">
+              <h3>Journey log</h3>
+            </div>
+            <div id="journeyLog" class="battle-log short-log"></div>
           </div>
         </aside>
-      </main>
+      </div>
     </section>
-
-    <!-- DECK / PARTY SCREEN -->
     <section id="deck-screen" class="screen">
       <section class="digital-panel screen-panel">
         <div class="digital-header">
           <div>
-            <div class="eyebrow">Deck & Party</div>
-            <h2 class="section-title">Player board</h2>
+            <div class="eyebrow">Party & Bag</div>
+            <h2 class="section-title">Your Pokemon</h2>
           </div>
           <div class="digital-header-right">
-            <button id="drawBtn" class="btn">Draw to 5</button>
-            <button id="addActionTokenBtn" class="btn">+1 token (manual)</button>
-            <button id="spendActionTokenBtn" class="btn">Spend 1 token</button>
-            <button id="pokemonCenterBtn" class="btn">Pokemon Center</button>
+            <button id="quickStarterBtn" class="btn btn-primary">Quick starter</button>
+            <button id="addEnergyBtn" class="btn">Add 6 Energy</button>
+            <button id="draw5Btn" class="btn">Draw to 5</button>
             <button id="healBattleBtn" class="btn">Heal between battles</button>
           </div>
         </div>
-
-        <div class="player-status" id="playerStatus"></div>
 
         <div class="play-grid">
           <div class="play-col">
@@ -140,7 +152,7 @@
             </div>
             <div class="panel-block">
               <div class="panel-block-head">
-                <h3>Bench (roster, max 6)</h3>
+                <h3>Bench (max 6 total, 2 per species line)</h3>
                 <div class="muted small" id="benchMeta"></div>
               </div>
               <div id="benchSlots" class="bench-slots"></div>
@@ -150,145 +162,117 @@
           <div class="play-col">
             <div class="panel-block">
               <div class="panel-block-head">
-                <h3>Hand <span class="count-pill" id="handCount">0</span></h3>
-                <div class="muted small">Click a card for actions (discard for tokens / attach / neutral energy / etc.)</div>
-              </div>
-              <div id="handCards" class="card-row"></div>
-            </div>
-            <div class="panel-block split-block">
-              <div>
-                <div class="panel-block-head">
-                  <h3>Deck <span class="count-pill" id="deckCount">0</span></h3>
-                </div>
+                <h3>Bag / Deck <span class="count-pill" id="deckCount">0</span></h3>
                 <div class="pile-actions">
                   <button class="btn btn-small" id="shuffleBtn">Shuffle</button>
                 </div>
               </div>
-              <div>
-                <div class="panel-block-head">
-                  <h3>Discard <span class="count-pill" id="discardCount">0</span></h3>
-                </div>
-                <div id="discardPeek" class="discard-peek"></div>
+              <p class="muted small">Used/fainted cards go to discard until Pokemon Center or potion. Survivors return to deck after battle.</p>
+              <div class="panel-block-head" style="margin-top:10px;">
+                <h3>Discard <span class="count-pill" id="discardCount">0</span></h3>
               </div>
+              <div id="discardPeek" class="discard-peek"></div>
             </div>
-          </div>
-        </div>
-      </section>
 
-      <section class="digital-panel screen-panel">
-        <div class="digital-header">
-          <div>
-            <div class="eyebrow">Card tools (TCGdex)</div>
-            <h2 class="section-title">Search / seed / starter</h2>
-          </div>
-          <div class="muted small" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-            <label class="field inline-field" style="min-width:180px;"><span>Seed mode</span>
-              <select id="seedMode">
-                <option value="lore" selected>Lore accurate</option>
-                <option value="chaos">Chaos mode</option>
-              </select>
-            </label>
-            <span>Source: <a href="https://tcgdex.dev/" target="_blank" rel="noreferrer" style="color:#ffcb05">tcgdex.dev</a></span>
-          </div>
-        </div>
-
-        <div class="tool-grid">
-          <div class="panel-block">
-            <h3>Search cards</h3>
-            <div class="search-bar">
-              <input id="searchName" class="input" placeholder="Name (e.g. Charmander)" />
-              <select id="searchStage" class="input">
-                <option value="">Any stage</option>
-                <option value="Basic">Basic</option>
-                <option value="Stage1">Stage1</option>
-                <option value="Stage2">Stage2</option>
-              </select>
-              <select id="searchType" class="input">
-                <option value="">Any type</option>
-                <option>Grass</option><option>Fire</option><option>Water</option><option>Lightning</option>
-                <option>Psychic</option><option>Fighting</option><option>Darkness</option><option>Metal</option>
-                <option>Fairy</option><option>Dragon</option><option>Colorless</option>
-              </select>
-              <input id="searchHpMax" class="input" type="number" placeholder="Max HP" min="10" />
-              <button id="searchBtn" class="btn btn-primary">Search</button>
+            <div class="panel-block">
+              <div class="panel-block-head">
+                <h3>Find cards (TCGdex)</h3>
+                <div class="muted small">Search real cards for setup/testing.</div>
+              </div>
+              <div class="search-bar">
+                <input id="searchName" class="input" placeholder="Name (e.g. Charmander)" />
+                <select id="searchStage" class="input">
+                  <option value="">Any stage</option>
+                  <option value="Basic">Basic</option>
+                  <option value="Stage1">Stage1</option>
+                  <option value="Stage2">Stage2</option>
+                </select>
+                <select id="searchType" class="input">
+                  <option value="">Any type</option>
+                  <option>Grass</option><option>Fire</option><option>Water</option><option>Lightning</option>
+                  <option>Psychic</option><option>Fighting</option><option>Darkness</option><option>Metal</option>
+                  <option>Fairy</option><option>Dragon</option><option>Colorless</option>
+                </select>
+                <input id="searchHpMax" class="input" type="number" placeholder="Max HP" min="10" />
+                <button id="searchBtn" class="btn btn-primary">Search</button>
+              </div>
+              <div id="searchResults" class="card-row search-results"></div>
             </div>
-            <div class="muted small" style="margin:6px 0 8px;">Wild Pokemon are Basic only. Gyms may use Stage 1 (same subregion HP cap). Stage 1/2 must be evolved to. (Chaos mode ignores stage restriction but keeps region type.)</div>
-            <div id="searchResults" class="card-row search-results"></div>
-          </div>
-
-          <div class="panel-block">
-            <h3>Starter / quick add</h3>
-            <p class="muted small" style="margin-top:0;">Rules: starter is 1 Pokemon + 6 Energy of its type. 3-stage evolution line, 4 variants of each stage in collection. 2 of each species/dex line max in roster. Draw back up to 5.</p>
-            <div class="search-bar">
-              <select id="starterType" class="input">
-                <option>Grass</option><option>Fire</option><option>Water</option><option>Lightning</option>
-                <option>Psychic</option><option>Fighting</option><option>Darkness</option><option>Metal</option>
-                <option>Fairy</option><option>Dragon</option><option>Colorless</option>
-              </select>
-              <button id="quickStarterBtn" class="btn btn-primary">Quick starter</button>
-              <button id="addEnergyBtn" class="btn">Add 6 Energy (type)</button>
-              <button id="draw5Btn" class="btn">Draw to 5</button>
-            </div>
-            <div class="search-bar" style="margin-top:8px;">
-              <button id="seedWildBtn" class="btn">Seed wild pool for selected location</button>
-              <span class="muted small" id="seedStatus"></span>
-            </div>
-            <div class="muted small" style="margin-top:8px;">Seeding uses TCGdex: category=Pokemon, stage=Basic for wild/tall-grass (and dungeons) / Stage 1 for gyms, hp &lt;= subregion cap, and location type bias. Region 4+ wild/dungeons may mix Stage 1 (2-region delay, never Stage 2). Chaos mode: any version fitting region type.</div>
           </div>
         </div>
       </section>
     </section>
 
-    <!-- COMBAT SCREEN -->
     <section id="combat-screen" class="screen">
-      <section class="digital-panel screen-panel">
+      <section class="digital-panel screen-panel battle-screen">
         <div class="digital-header">
           <div>
-            <div class="eyebrow">Combat</div>
-            <h2 class="section-title">Battle area</h2>
+            <div class="eyebrow">Battle</div>
+            <h2 class="section-title">Encounter</h2>
           </div>
-          <div class="muted small" id="encounterLocationLabel">Select a location and seed/open a wild.</div>
+          <div class="muted small" id="encounterLocationLabel">No active encounter.</div>
         </div>
-        <div class="encounter-grid">
-          <div class="panel-block">
+
+        <div class="battle-arena">
+          <div class="panel-block enemy-panel">
             <div class="panel-block-head">
-              <h3>Location wild pool <span class="count-pill" id="poolCount">0</span></h3>
-              <div>
-                <button class="btn btn-small" id="revealWildBtn">Reveal top wild</button>
-                <button class="btn btn-small" id="shufflePoolBtn">Shuffle pool</button>
-              </div>
-            </div>
-            <div id="poolCards" class="card-row"></div>
-          </div>
-          <div class="panel-block">
-            <div class="panel-block-head">
-              <h3>Current wild / opponent</h3>
-              <div class="muted small">Damage/heal is manual per card text. Heal between battles automatically (ruling).</div>
+              <h3>Wild / Opponent</h3>
+              <div class="muted small" id="encounterHint">Investigate a location to find a wild Pokemon.</div>
             </div>
             <div id="wildSlot" class="active-slot"></div>
-            <div class="wild-actions">
-              <button class="btn btn-small" id="wildDamageBtn">-10 HP</button>
-              <button class="btn btn-small" id="wildDamage50Btn">-50 HP</button>
-              <button class="btn btn-small" id="wildHealBtn">+10 HP</button>
-              <button class="btn btn-small" id="wildAutoAttackBtn">Wild auto-attack</button>
-              <button class="btn btn-small" id="catchBtn">Catch attempt (discard 1 Energy, flip)</button>
-              <button class="btn btn-small" id="wildDefeatBtn">Wild defeated (level up)</button>
-              <button class="btn btn-small" id="wildEscapeBtn">Wild escapes / shuffle back</button>
-              <button class="btn btn-small" id="endBattleBtn">End battle (return survivors to deck)</button>
-            </div>
-            <div id="battleLog" class="battle-log"></div>
           </div>
+
+          <div class="panel-block player-battle-panel">
+            <div class="panel-block-head">
+              <h3>Your Active Pokemon</h3>
+              <div class="muted small">Tap an attack on your card. Wilds/trainers auto-attack by default.</div>
+            </div>
+            <div id="battleActiveSlot" class="active-slot"></div>
+            <div class="wild-actions">
+              <button class="btn btn-small" id="wildAutoAttackBtn">Wild auto-attack</button>
+              <button class="btn btn-small" id="catchBtn">Catch (Heroic)</button>
+              <button class="btn btn-small" id="runBtn">Run / Leave</button>
+              <button class="btn btn-small" id="wildDefeatBtn">Defeat (claim level-up)</button>
+              <button class="btn btn-small" id="endBattleBtn">End battle</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-block" style="margin-top:12px;">
+          <div class="panel-block-head">
+            <h3>Battle log</h3>
+          </div>
+          <div id="battleLog" class="battle-log"></div>
         </div>
       </section>
     </section>
+    <details class="debug-panel">
+      <summary>Debug / test controls</summary>
+      <div class="debug-inner">
+        <div class="search-bar">
+          <button id="addActionTokenBtn" class="btn btn-small">+1 token</button>
+          <button id="spendActionTokenBtn" class="btn btn-small">Spend 1 token</button>
+          <button id="seedWildBtn" class="btn btn-small">Seed selected location</button>
+          <button id="revealWildBtn" class="btn btn-small">Reveal top wild</button>
+          <button id="shufflePoolBtn" class="btn btn-small">Shuffle pool</button>
+          <button id="wildDamageBtn" class="btn btn-small">Wild -10</button>
+          <button id="wildDamage50Btn" class="btn btn-small">Wild -50</button>
+          <button id="wildHealBtn" class="btn btn-small">Wild +10</button>
+          <button id="wildEscapeBtn" class="btn btn-small">Wild escape</button>
+          <select id="seedMode" class="input"><option value="lore" selected>Lore accurate</option><option value="chaos">Chaos mode</option></select>
+          <select id="starterType" class="input"><option>Grass</option><option>Fire</option><option>Water</option><option>Lightning</option><option>Psychic</option><option>Fighting</option><option>Darkness</option><option>Metal</option><option>Fairy</option><option>Dragon</option><option>Colorless</option></select>
+          <span id="seedStatus" class="muted small"></span>
+        </div>
+        <div id="poolCards" class="card-row" style="margin-top:8px;"></div>
+        <div class="muted small">Pool: <span id="poolCount">0</span> (hidden from normal play)</div>
+      </div>
+    </details>
 
     <footer class="footer-note">
-      <div><strong>Note:</strong> Digital playtest aid. Combat damage/abilities follow real Pokemon TCG card text (apply manually). Combat resolves to completion when started; turn ends when battle ends. Draw back up to 5. Fainted/used cards discarded until potion/Pokemon Center. Survivors return to deck at battle end (rule) — use Deck/Party tools as needed. Rules source: your <code>RULES-DRAFT.md</code>.</div>
-      <div class="muted small">Card data &amp; images via <a href="https://tcgdex.dev/" target="_blank" rel="noreferrer" style="color:#ffcb05">TCGdex API</a>. Pokémon and Pokémon character names are trademarks of Nintendo / Creatures Inc. / GAME FREAK.</div>
+      <div><strong>Digital playtest.</strong> Map uses action tokens (Energy = 1, Pokemon = retreat cost). Combat resolves as TCG-style battle with your modifiers. Card data/images via <a href="https://tcgdex.dev/" target="_blank" rel="noreferrer" style="color:#ffcb05">TCGdex</a>.</div>
     </footer>
   </div>
 
-  <!-- Card detail / action modal -->
   <div class="modal-backdrop hidden" id="modalBackdrop">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
       <div class="modal-header">
