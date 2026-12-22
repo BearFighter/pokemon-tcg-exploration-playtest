@@ -270,15 +270,28 @@ function resetHub() {
   closeModal();
 }
 
+function slotToPercent(index) {
+  const slots = [
+    {x:50, y:15},
+    {x:18, y:38},
+    {x:82, y:38},
+    {x:18, y:62},
+    {x:82, y:62},
+    {x:50, y:85}
+  ];
+  return slots[index] || {x:50,y:50};
+}
+
 function placeTokens() {
   const r = currentRegion();
-  const start = r.locations.find(l => l.type === 'pokemon-center') || r.locations[0];
+  const startIndex = Math.max(0, r.locations.findIndex(l => l.type === 'pokemon-center'));
+  const start = slotToPercent(startIndex);
   state.tokens = [];
   const offsets = [
-    {x:-4.5, y:6.5}, {x:4.5, y:6.5}, {x:-4.5, y:13.5}, {x:4.5, y:13.5}
+    {x:-3.5, y:5.5}, {x:3.5, y:5.5}, {x:-3.5, y:11}, {x:3.5, y:11}
   ];
   for (let i=0;i<state.playerCount;i++) {
-    const o = offsets[i] || {x:(i*5), y:8};
+    const o = offsets[i] || {x:(i*4), y:8};
     state.tokens.push({
       id: 'p'+(i+1),
       label: 'P'+(i+1),
@@ -353,11 +366,10 @@ function renderArt(r) {
         <stop offset="100%" stop-color="${c}" stop-opacity="0"/>
       </radialGradient>
     </defs>
-    ${showPaint ? `<rect width="1200" height="920" fill="url(#bggrad)"/>
+    ${showPaint ? `<rect width="1200" height="980" fill="url(#bggrad)"/>
     <ellipse cx="600" cy="460" rx="470" ry="330" fill="url(#glow)"/>
-    <path d="M0 700 C 160 660, 280 780, 430 730 C 590 675, 700 790, 900 730 C 1020 695, 1120 750, 1200 720 L1200 920 L0 920 Z" fill="${b}" opacity="0.35"/>` : ``}
-    ${r.locations.map(l => `<line x1="${l.x*12}" y1="${l.y*9.2}" x2="${nearestCenterX(r,l)*12}" y2="${nearestCenterY(r,l)*9.2}" stroke="rgba(255,255,255,0.22)" stroke-width="3" stroke-dasharray="8 10"/>`).join('')}
-    <text x="600" y="900" text-anchor="middle" font-size="22" fill="rgba(255,255,255,0.35)" font-family="Trebuchet MS, sans-serif">${r.name}</text>
+    <path d="M0 700 C 160 660, 280 780, 430 730 C 590 675, 700 790, 900 730 C 1020 695, 1120 750, 1200 720 L1200 980 L0 920 Z" fill="${b}" opacity="0.35"/>` : ``}
+    <text x="600" y="960" text-anchor="middle" font-size="22" fill="rgba(255,255,255,0.28)" font-family="Trebuchet MS, sans-serif">${r.name}</text>
   `;
 }
 
@@ -366,11 +378,20 @@ function nearestCenterY(r, loc) { if (loc.type === 'pokemon-center') return loc.
 
 function renderLocations(r) {
   els.locationsLayer.innerHTML = '';
-  r.locations.forEach(loc => {
+  const slots = [
+    {gridRow:'1', gridColumn:'2'}, // top center
+    {gridRow:'2', gridColumn:'1'}, // mid left
+    {gridRow:'2', gridColumn:'3'}, // mid right
+    {gridRow:'3', gridColumn:'1'}, // low left
+    {gridRow:'3', gridColumn:'3'}, // low right
+    {gridRow:'4', gridColumn:'2'}  // bottom center
+  ];
+  r.locations.forEach((loc, i) => {
     const node = document.createElement('button');
     node.className = `loc-card ${loc.type}`;
-    node.style.left = loc.x + '%';
-    node.style.top = loc.y + '%';
+    const slot = slots[i] || {gridRow:'2', gridColumn:'2'};
+    node.style.gridRow = slot.gridRow;
+    node.style.gridColumn = slot.gridColumn;
     node.dataset.id = loc.id;
     node.innerHTML = `
       <div class="loc-art">${locArt(loc.type)}</div>
