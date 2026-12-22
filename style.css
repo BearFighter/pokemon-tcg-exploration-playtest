@@ -72,7 +72,7 @@ select { min-width:150px; }
 .muted-chip { background:#263253; border-color:#4a5f8f; color:var(--muted); }
 .muted-chip strong { color:#f3f6ff; }
 .board {
-  position:relative; width:100%; min-width: 640px; aspect-ratio: 1200 / 980; overflow:hidden;
+  position:relative; width:100%; aspect-ratio: 1200 / 980; overflow:hidden;
   border-radius:18px; border:1px solid #6f8fe0; background:#24345f;
 }
 .board-bg {
