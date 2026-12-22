@@ -360,3 +360,5 @@ a { color: #ffcb05; }
   .mode-tab { min-width: 120px; flex:1; }
   .mode-nav-right { width:100%; margin-left:0; }
 }
+.atk-btn { width:100%; background:#1f2945; border:1px solid #3f5180; border-radius:8px; padding:6px 8px; cursor:pointer; color:inherit; text-align:left; }
+.atk-btn:hover { background:#2a3a66; border-color:#7fa2f0; }

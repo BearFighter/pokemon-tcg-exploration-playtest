@@ -57,6 +57,50 @@ const REGIONS = [
     ] }
 ];
 
+
+// Lore-accurate Kanto (RBY) encounter pools by region/location type.
+// Names are Pokemon species names as used by TCGdex. This is used for "Lore accurate" seeding.
+// (RBY reference: Kanto routes/towns/caves/gym leader types.)
+const LORE = {
+  1: {
+    'tall-grass': ['Pidgey','Rattata','Spearow','Nidoran♀','Nidoran♂','Jigglypuff','Mankey','Caterpie','Weedle','Pikachu'],
+    dungeon: ['Zubat','Geodude','Paras','Clefairy','Sandshrew'],
+    gym: ['Geodude','Onix','Rhyhorn','Graveler'],
+    town: []
+  },
+  2: {
+    'tall-grass': ['Oddish','Bellsprout','Pidgey','Meowth','Abra','Caterpie','Weedle','Psyduck','Krabby','Venonat'],
+    dungeon: ['Tentacool','Horsea','Krabby','Voltorb','Magnemite','Zubat','Golbat'],
+    gym: ['Staryu','Starmie','Psyduck','Goldeen','Horsea','Seel'],
+    town: []
+  },
+  3: {
+    'tall-grass': ['Oddish','Bellsprout','Meowth','Pidgey','Vulpix','Growlithe','Pidgeotto','Sandshrew'],
+    dungeon: ['Zubat','Geodude','Machop','Onix','Graveler','Cubone','Voltorb'],
+    gym: ['Bellsprout','Weepinbell','Tangela','Oddish','Exeggcute','Victreebel'],
+    town: []
+  },
+  4: {
+    'tall-grass': ['Venonat','Doduo','Exeggcute','Rhyhorn','Ponyta','Fearow','Nidorino','Nidorina'],
+    dungeon: ['Gastly','Haunter','Cubone','Zubat','Golbat'],
+    gym: ['Koffing','Weezing','Muk','Grimer','Ekans','Arbok'],
+    town: []
+  },
+  5: {
+    'tall-grass': ['Rattata','Spearow','Ekans','Sandshrew','Mankey','Fearow','Ditto','Doduo'],
+    dungeon: ['Machop','Machoke','Geodude','Graveler','Onix','Zubat','Golbat'],
+    gym: ['Rhyhorn','Dugtrio','Nidoqueen','Nidoking','Persian','Rhydon'],
+    town: []
+  },
+  6: {
+    'tall-grass': [],
+    dungeon: [],
+    gym: [],
+    town: [],
+    elite4: ['Dewgong','Cloyster','Slowbro','Jynx','Lapras','Onix','Hitmonchan','Hitmonlee','Machamp','Gengar','Golbat','Haunter','Arbok','Dragonair','Dragonite','Aerodactyl','Gyarados','Pidgeot','Alakazam','Rhydon','Arcanine','Exeggutor']
+  }
+};
+
 const PROMPTS = [
   { title: "Start of turn", text: "Draw 1 card. If all your Pokemon are KO'd, wake at Pokemon Center: return full discard pile to deck and refresh potions. Elite 4 KO = restart the Elite 4 run." },
   { title: "Gain action tokens", text: "Discard cards from hand to gain action tokens. Energy = 1 token. Pokemon = tokens equal to its retreat cost (that Pokemon can't be used until potion or Pokemon Center). Tokens can be saved." },
@@ -814,6 +858,81 @@ function catchAttempt() {
   renderPlayer(); renderPool(); renderWild();
 }
 
+function parseDamage(dmg) {
+  if (!dmg) return 0;
+  const m = String(dmg).match(/(\d+)/);
+  if (!m) return 0;
+  return parseInt(m[1], 10);
+}
+
+function calcDamage(attack, attacker, defender) {
+  let base = parseDamage(attack.damage);
+  (defender.weaknesses||[]).forEach(w => {
+    if ((attacker.types||[]).includes(w.type)) {
+      if (String(w.value).includes('2')) base = base * 2;
+      else { const n=parseInt(String(w.value).replace(/[^0-9]/g,''),10); if(n) base += n; }
+    }
+  });
+  (defender.resistances||[]).forEach(r => {
+    if ((attacker.types||[]).includes(r.type)) {
+      const n=parseInt(String(r.value).replace(/[^0-9\-]/g,''),10);
+      base = Math.max(0, base - (Math.abs(n)||0));
+    }
+  });
+  return Math.max(0, base);
+}
+
+function canPayCost(card, attack) {
+  const cost = attack.cost || [];
+  const attached = (card.attachedEnergy||[]).map(e=>e.type);
+  const need = [...cost];
+  const have = [...attached];
+  for (let i=need.length-1;i>=0;i--) {
+    if (need[i] === 'Colorless') continue;
+    const j = have.indexOf(need[i]);
+    if (j>=0) { have.splice(j,1); need.splice(i,1); }
+  }
+  for (let i=need.length-1;i>=0;i--) {
+    if (have.length>0) { have.pop(); need.splice(i,1); }
+  }
+  return need.length === 0;
+}
+
+function activeAttack(attackIndex) {
+  const p = activePlayer();
+  if (!p.active || !state.currentWild) { log('Need active Pokemon and a wild opponent.'); return; }
+  const atk = (p.active.attacks||[])[attackIndex];
+  if (!atk) { log('No attack.'); return; }
+  if (!canPayCost(p.active, atk)) { log(`${p.active.name} cannot pay energy cost for ${atk.name} (needs: ${(atk.cost||[]).join(', ')||'none'}).`); return; }
+  const dmg = calcDamage(atk, p.active, state.currentWild.card);
+  state.currentWild.card.damage = clamp((state.currentWild.card.damage||0) + dmg, 0, 9999);
+  log(`${p.active.name} used ${atk.name} for ${dmg} damage${atk.effect ? ' (effect: '+atk.effect+')' : ''}. Wild ${state.currentWild.card.name} at ${Math.max(0,(state.currentWild.card.hp||0)-state.currentWild.card.damage)}/${state.currentWild.card.hp} HP.`);
+  if ((state.currentWild.card.hp||0) > 0 && state.currentWild.card.damage >= state.currentWild.card.hp) {
+    log(`Wild ${state.currentWild.card.name} is KO'd!`);
+  }
+  renderWild(); renderPlayer();
+}
+
+function wildAutoAttack() {
+  if (!state.currentWild) { log('No wild Pokemon.'); return; }
+  const p = activePlayer();
+  if (!p.active) { log('No active player Pokemon.'); return; }
+  const w = state.currentWild.card;
+  const attacks = w.attacks || [];
+  if (!attacks.length) { log(`Wild ${w.name} has no listed attacks.`); return; }
+  let chosen = attacks.find(a => canPayCost(w,a)) || attacks[0];
+  const affordable = canPayCost(w, chosen);
+  const dmg = calcDamage(chosen, w, p.active);
+  p.active.damage = clamp((p.active.damage||0) + dmg, 0, 9999);
+  log(`Wild ${w.name} used ${chosen.name}${!affordable ? ' (energy not tracked - auto playtest)' : ''} for ${dmg} damage${chosen.effect ? ' (effect: '+chosen.effect+')' : ''}. ${p.active.name} at ${Math.max(0,(p.active.hp||0)-p.active.damage)}/${p.active.hp} HP.`);
+  if ((p.active.hp||0) > 0 && p.active.damage >= p.active.hp) {
+    p.active.isKO = true;
+    log(`${p.active.name} is Knocked Out!`);
+    koActive(p);
+  }
+  renderPlayer(); renderWild();
+}
+
 function wildDefeatedByActive() {
   // "When a pokemon defeats a wild pokemon or a trainer's pokemon it gains an extra ability card."
   const p = activePlayer();
@@ -1073,12 +1192,12 @@ function renderPokemonCardLarge(card, isActive) {
   const pct = hp > 0 ? (remaining / hp) * 100 : 0;
   const energy = (card.attachedEnergy||[]).map(e=>`<span class="energy-dot" style="background:${typeColor(e.type)}" title="${escapeHtml(e.name)}"></span>`).join('');
   const variants = (card.levelUps||[]).map(v=>`<span class="mini-pill">${escapeHtml(v.name)}</span>`).join('');
-  const attacks = (card.attacks||[]).slice(0,2).map(a=>`
-    <div class="atk-row">
+  const attacks = (card.attacks||[]).slice(0,3).map((a,idx)=>`
+    <button class="atk-row atk-btn" data-atk-idx="${idx}">
       <div class="atk-name">${escapeHtml(a.name||'Attack')}</div>
       <div class="atk-dmg">${escapeHtml(a.damage||'')}</div>
       <div class="atk-cost">${(a.cost||[]).map(t=>`<span class="energy-dot small-dot" style="background:${typeColor(t)}" title="${escapeHtml(t)}"></span>`).join('')}</div>
-    </div>
+    </button>
     ${a.effect ? `<div class="atk-effect">${escapeHtml(a.effect)}</div>` : ''}
   `).join('');
 
@@ -1131,6 +1250,9 @@ function renderHandCard(card) {
 
 function wireActiveControls() {
   const p = activePlayer();
+  document.querySelectorAll('[data-atk-idx]').forEach(btn => {
+    btn.addEventListener('click', () => { const idx = Number(btn.dataset.atkIdx); activeAttack(idx); });
+  });
   const d10 = document.getElementById('dmgActive10');
   const d30 = document.getElementById('dmgActive30');
   const h10 = document.getElementById('healActive10');
@@ -1803,6 +1925,7 @@ function init() {
   els.wildDamageBtn.addEventListener('click', () => wildDamage(10));
   els.wildDamage50Btn.addEventListener('click', () => wildDamage(50));
   els.wildHealBtn.addEventListener('click', () => wildHeal(10));
+  const waa = document.getElementById('wildAutoAttackBtn'); if (waa) waa.addEventListener('click', wildAutoAttack);
   els.catchBtn.addEventListener('click', catchAttempt);
   els.wildDefeatBtn.addEventListener('click', wildDefeatedByActive);
   els.wildEscapeBtn.addEventListener('click', wildEscapes);
