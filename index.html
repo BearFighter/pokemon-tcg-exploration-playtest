@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kanto Playtest - Pokemon TCG Exploration Game</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">Playtest Board</div>
+        <h1>Pokemon TCG Exploration Game <span class="muted">/ Kanto</span></h1>
+      </div>
+      <div class="topbar-controls">
+        <label class="field">
+          <span>Subregion</span>
+          <select id="regionSelect"></select>
+        </label>
+        <label class="field">
+          <span>Players</span>
+          <select id="playerCount">
+            <option value="1">1</option>
+            <option value="2" selected>2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+          </select>
+        </label>
+        <button id="resetBtn" class="btn secondary">Reset hub</button>
+      </div>
+    </header>
+    <main class="layout">
+      <section class="board-panel">
+        <div class="panel-header">
+          <div>
+            <div class="eyebrow" id="regionLabel">Subregion 1</div>
+            <h2 id="regionName">Pewter / Mt. Moon hub</h2>
+            <p id="regionMeta" class="muted"></p>
+          </div>
+          <div class="badge-pill" id="badgePill">Badge: Brock (Rock)</div>
+        </div>
+        <div class="board-wrap">
+          <div class="board" id="board">
+            <svg class="board-art" id="boardArt" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid meet"></svg>
+            <div class="board-center">
+              <div class="center-title" id="centerTitle">HUB</div>
+              <div class="center-sub" id="centerSub">Marvel-United-style locations</div>
+              <div class="center-stats">
+                <div class="stat"><span class="stat-label">Wild cap</span><span id="statCap" class="stat-value">75 HP</span></div>
+                <div class="stat"><span class="stat-label">Threshold</span><span id="statThreshold" class="stat-value">20 cards</span></div>
+              </div>
+            </div>
+            <div id="locationsLayer" class="locations-layer"></div>
+            <div id="tokensLayer" class="tokens-layer"></div>
+          </div>
+        </div>
+        <div class="board-hint muted">Drag player tokens onto locations. Click a location to inspect/adjust seed count. Use physical cards for actual Pokemon/TCG play.</div>
+      </section>
+      <aside class="side-panel">
+        <section class="card">
+          <div class="card-header">
+            <h3>Turn / Prompt</h3>
+            <div class="step-counter" id="stepCounter">Step 1/4</div>
+          </div>
+          <div class="prompt" id="promptText"></div>
+          <div class="prompt-actions">
+            <button id="prevPrompt" class="btn secondary">Back</button>
+            <button id="nextPrompt" class="btn primary">Next prompt</button>
+          </div>
+        </section>
+        <section class="card">
+          <div class="card-header">
+            <h3>Location</h3>
+            <div class="muted small" id="selectedLocationName">None selected</div>
+          </div>
+          <div id="locationDetail" class="location-detail muted">Click a location node on the board.</div>
+        </section>
+        <section class="card">
+          <div class="card-header">
+            <h3>Quick rules</h3>
+          </div>
+          <ul class="rules-list">
+            <li><strong>Actions:</strong> Move (adjacent), Attack (TCG combat), Heroic Action (interact/catch/potion/center), Wild = any. Tokens: discard Energy=1, Pokemon=retreat cost. Spend any time in action step; save ok.</li>
+            <li><strong>Catch (instead of attack):</strong> discard 1 Energy from hand, flip coin. Heads catch, tails escape. Below half HP, flip a failed flip once.</li>
+            <li><strong>Level up:</strong> defeat wild/trainer Pokemon -> +1 same-species variant (max 3). Main = highest HP. 3 level-ups -> may evolve (resets to 1 card).</li>
+            <li><strong>Mega:</strong> stage 3 + 3 ability cards + 1 mega card. Pay retreat-cost energy from hand each battle you use it. One mega active at a time.</li>
+            <li><strong>Seeds:</strong> 6 face-down per player per location. Tall grass refreshes when empty. Defeated-not-caught shuffled back.</li>
+            <li><strong>Potion:</strong> 1 per 3 Pokemon controlled. Refreshed at Pokemon Center. Return 2 discard cards to deck + shuffle (Subregion 6: 8). Can't revive KO'd Pokemon.</li>
+            <li><strong>KO:</strong> all Pokemon KO'd -> wake at Pokemon Center. Elite 4: no Pokemon Center healing between fights; KO restarts run.</li>
+          </ul>
+        </section>
+      </aside>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
