@@ -71,7 +71,7 @@ select { min-width:150px; }
 .muted-chip { background:#263253; border-color:#4a5f8f; color:var(--muted); }
 .muted-chip strong { color:#f3f6ff; }
 .board {
-  position:relative; width:100%; aspect-ratio: 1200 / 760; overflow:hidden;
+  position:relative; width:100%; aspect-ratio: 1200 / 820; overflow:hidden;
   border-radius:18px; border:1px solid #6f8fe0; background:#24345f;
 }
 .board-bg {
@@ -86,7 +86,7 @@ select { min-width:150px; }
 
 /* Location cards */
 .loc-card {
-  position:absolute; width:124px; aspect-ratio:1/1; transform:translate(-50%,-50%);
+  position:absolute; width:112px; aspect-ratio:1/1; transform:translate(-50%,-50%);
   background:#1a241d; border:3px solid #7fa889; border-radius:14px;
   padding:0; cursor:pointer; box-shadow:0 8px 18px rgba(0,0,0,0.32);
   transition:transform .08s ease, filter .08s ease; overflow:hidden;
