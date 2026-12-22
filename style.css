@@ -1,12 +1,14 @@
-:root {
-  --bg: #141a16;
-  --panel: #1c2520;
-  --panel2: #232e28;
-  --line: #3a4a40;
-  --text: #f2f5ee;
-  --muted: #aab6a8;
-  --accent: #9fd27a;
-  --gold: #f0cf6a;
+﻿:root {
+  --bg: #1a2238;
+  --panel: #202a42;
+  --panel2: #263253;
+  --line: #44557f;
+  --text: #f6f7fb;
+  --muted: #b8c3da;
+  --accent: #ffcb05; /* Pokemon yellow */
+  --gold: #ffcb05;
+  --blue: #3b5ba7;
+  --red: #e3350d;
   --radius: 16px;
 }
 * { box-sizing: border-box; }
@@ -15,8 +17,9 @@ body {
   font-family: "Trebuchet MS", "Segoe UI", sans-serif;
   color: var(--text);
   background:
-    radial-gradient(900px 500px at 15% 0%, #2a3f2f 0%, transparent 70%),
-    linear-gradient(180deg, #162019 0%, #101613 100%);
+    radial-gradient(1000px 500px at 15% 0%, #314a86 0%, transparent 65%),
+    radial-gradient(800px 400px at 85% 10%, #8a2f2f 0%, transparent 60%),
+    linear-gradient(180deg, #1a2442 0%, #12182b 100%);
 }
 .app { max-width: 1760px; margin: 0 auto; padding: 14px 18px 18px; }
 .topbar { display:flex; justify-content:space-between; gap:16px; align-items:flex-end; flex-wrap:wrap; margin-bottom:10px; }
@@ -31,19 +34,19 @@ select, .btn { font:inherit; color:var(--text); background:var(--panel2); border
 select { min-width:150px; }
 .btn { cursor:pointer; }
 .btn:hover { filter:brightness(1.1); }
-.btn-primary { background:#3f7a48; border-color:#66a86d; }
+.btn-primary { background:#3b5ba7; border-color:#6f8fe0; color:#fff; }
 .btn-ghost { background:transparent; }
 
 /* Setup / help bar */
 .setup-bar {
   display:flex; justify-content:space-between; gap:14px; align-items:center; flex-wrap:wrap;
-  margin-bottom:12px; padding:10px 12px; background:rgba(255,255,255,0.04); border:1px solid var(--line); border-radius:12px;
+  margin-bottom:12px; padding:10px 12px; background:rgba(255,255,255,0.05); border:1px solid #4a5f8f; border-radius:12px;
 }
-.setup-help { color:#e7eee2; font-size:14px; line-height:1.4; }
-.setup-help strong { color:#fff; }
+.setup-help { color:#eef2ff; font-size:14px; line-height:1.4; }
+.setup-help strong { color:#ffcb05; }
 .trainer-setup { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
 .trainer-picker {
-  display:flex; align-items:center; gap:8px; background:#1a241f; border:1px solid #3e5145; border-radius:10px; padding:6px 8px;
+  display:flex; align-items:center; gap:8px; background:#1f2945; border:1px solid #4a5f8f; border-radius:10px; padding:6px 8px;
 }
 .trainer-picker-label { font-size:12px; color:var(--muted); font-weight:700; min-width:24px; }
 .trainer-choice {
@@ -62,13 +65,14 @@ select { min-width:150px; }
 .board-header { margin-bottom:10px; }
 .board-meta { display:flex; gap:8px; flex-wrap:wrap; }
 .meta-chip {
-  background:#2a3a2f; border:1px solid #54705a; color:#e7f0dc; padding:7px 10px; border-radius:999px; font-size:13px;
+  background:#2e3f6a; border:1px solid #6f8fe0; color:#eef2ff; padding:7px 10px; border-radius:999px; font-size:13px;
 }
-.meta-chip strong { color:#fff; }
-.muted-chip { background:#223028; border-color:#3f5446; color:var(--muted); }
+.meta-chip strong { color:#ffcb05; }
+.muted-chip { background:#263253; border-color:#4a5f8f; color:var(--muted); }
+.muted-chip strong { color:#f3f6ff; }
 .board {
   position:relative; width:100%; aspect-ratio: 1200 / 760; overflow:hidden;
-  border-radius:18px; border:1px solid #5f8364; background:#2f5a3a;
+  border-radius:18px; border:1px solid #6f8fe0; background:#24345f;
 }
 .board-bg {
   position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center;
@@ -132,10 +136,10 @@ select { min-width:150px; }
 }
 .prompt-head { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; margin-bottom:10px; }
 .prompt-title { font-size:20px; font-weight:700; margin-top:2px; }
-.step-counter { color:var(--muted); font-size:13px; background:#24332a; padding:5px 9px; border-radius:999px; white-space:nowrap; }
+.step-counter { color:var(--muted); font-size:13px; background:#2a3a66; padding:5px 9px; border-radius:999px; white-space:nowrap; }
 .prompt-body { line-height:1.55; color:#eef3e9; min-height:140px; font-size:14px; }
 .prompt-actions { display:flex; gap:10px; margin-top:12px; }
-.quick-ref { margin-top:16px; padding-top:14px; border-top:1px solid #3a4a40; }
+.quick-ref { margin-top:16px; padding-top:14px; border-top:1px solid #44557f; }
 .quick-ref-title { font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin-bottom:8px; }
 .quick-ref ul { margin:0; padding-left:16px; color:#dbe5d7; font-size:12px; line-height:1.5; }
 .quick-ref li { margin-bottom:6px; }
