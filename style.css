@@ -517,3 +517,12 @@ body { background:#0f1728; }
   .battle-overlay-inner { padding:12px; }
   .battle-title { font-size:24px; }
 }
+﻿.overlay-energy { display:flex; gap:4px; margin-top:6px; flex-wrap:wrap; min-height:0; }
+.card-ability-overlay { position:absolute; left:8px; right:8px; top:8px; display:flex; gap:4px; flex-wrap:wrap; }
+.card-ability-overlay .mini-pill { background:rgba(15,23,40,0.82); border-color:rgba(255,203,5,0.6); color:#ffe88a; }
+.enemy-atk { background:transparent; border:none; padding:4px 0; cursor:default; }
+.arena-card-slot .poke-card-art { max-width: 320px; margin: 0 auto; }
+.arena-card-slot .poke-card-large { gap:10px; }
+.arena-card-slot .attacks { max-width: 340px; margin: 8px auto 0; }
+.arena-card-slot .active-controls { justify-content:center; }
+@media (max-width: 700px) { .arena-card-slot .poke-card-art { max-width: 260px; } }

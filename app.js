@@ -812,7 +812,7 @@ function catchAttempt() {
   if (!state.currentWild) { log('No wild Pokemon to catch.'); return; }
   // must discard 1 energy from hand
   const energyIdx = p.hand.findIndex(c => c.kind === 'energy');
-  if (energyIdx < 0) { log(`${p.name} needs an Energy card in hand to attempt a catch (discard 1 Energy).`); return; }
+  if (energyIdx < 0) { log(`${p.name} needs an Energy card in hand to attempt a catch (discard 1 Energy).`); showToast('Need Energy in hand'); return; }
   const energy = p.hand.splice(energyIdx, 1)[0];
   p.discard.push(energy);
   log(`${p.name} discarded ${energy.name} for a catch attempt.`);
@@ -832,29 +832,36 @@ function catchAttempt() {
   }
 
   if (success) {
-    // Caught: add to player's roster/bench (or active if none)
     const caught = state.currentWild.card;
     caught.damage = 0;
-    if (playerHasPokemon(p, caught) || playerHadKOdPokemon(p, caught)) {
+    state.currentWild = null;
+    const choice = window.confirm(`Caught ${caught.name}!\n\nOK = Add to Party/Roster\nCancel = Send to PC (deck/bulk)`);
+    if (!choice) {
+      p.deck.push(caught);
+      p.deck = shuffle(p.deck);
+      log(`Caught ${caught.name} and sent to PC (deck/bulk).`);
+      showToast(`Caught ${caught.name} → PC`);
+    } else if (playerHasPokemon(p, caught) || playerHadKOdPokemon(p, caught)) {
       p.hand.push(caught);
-      log(`Caught ${caught.name}, but you already have/had this Pokemon. Per rules it cannot be added as a duplicate; placed in hand (can be used for neutral energy if KO'd-variant case applies).`);
+      log(`Caught ${caught.name}, but species line is at limit / KO'd rule applies. Placed in hand.`);
+      showToast(`Caught ${caught.name} (hand)`);
     } else if (!p.active) {
       p.active = caught;
-      log(`Caught ${caught.name}! It became your active Pokemon.`);
+      log(`Caught ${caught.name}! Added to party as active.`);
+      showToast(`Caught ${caught.name}!`);
     } else if (playerPokemonCount(p) < 6) {
       p.bench.push(caught);
-      log(`Caught ${caught.name}! Added to bench.`);
+      log(`Caught ${caught.name}! Added to party bench.`);
+      showToast(`Caught ${caught.name}!`);
     } else {
-      // roster full - put into hand as fallback? Rules don't specify; be transparent.
-      p.hand.push(caught);
-      log(`Caught ${caught.name}! Roster full (6) — placed in hand for you to manage manually.`);
+      p.deck.push(caught);
+      log(`Caught ${caught.name}! Party full, sent to deck/PC.`);
+      showToast(`Party full → PC`);
     }
-    state.currentWild = null;
     const bo=document.getElementById('battle-overlay'); if(bo) bo.classList.add('hidden');
-    showToast(`Caught ${caught.name}!`);
   } else {
     log(`Catch failed. ${w.name} escaped!`);
-    // escapes -> shuffle back into pool
+    showToast('It broke free!');
     const {card, locId} = state.currentWild;
     card.damage = 0;
     getPool(locId).push(card);
@@ -862,81 +869,6 @@ function catchAttempt() {
     state.currentWild = null;
   }
   renderPlayer(); renderPool(); renderWild();
-}
-
-function parseDamage(dmg) {
-  if (!dmg) return 0;
-  const m = String(dmg).match(/(\d+)/);
-  if (!m) return 0;
-  return parseInt(m[1], 10);
-}
-
-function calcDamage(attack, attacker, defender) {
-  let base = parseDamage(attack.damage);
-  (defender.weaknesses||[]).forEach(w => {
-    if ((attacker.types||[]).includes(w.type)) {
-      if (String(w.value).includes('2')) base = base * 2;
-      else { const n=parseInt(String(w.value).replace(/[^0-9]/g,''),10); if(n) base += n; }
-    }
-  });
-  (defender.resistances||[]).forEach(r => {
-    if ((attacker.types||[]).includes(r.type)) {
-      const n=parseInt(String(r.value).replace(/[^0-9\-]/g,''),10);
-      base = Math.max(0, base - (Math.abs(n)||0));
-    }
-  });
-  return Math.max(0, base);
-}
-
-function canPayCost(card, attack) {
-  const cost = attack.cost || [];
-  const attached = (card.attachedEnergy||[]).map(e=>e.type);
-  const need = [...cost];
-  const have = [...attached];
-  for (let i=need.length-1;i>=0;i--) {
-    if (need[i] === 'Colorless') continue;
-    const j = have.indexOf(need[i]);
-    if (j>=0) { have.splice(j,1); need.splice(i,1); }
-  }
-  for (let i=need.length-1;i>=0;i--) {
-    if (have.length>0) { have.pop(); need.splice(i,1); }
-  }
-  return need.length === 0;
-}
-
-function activeAttack(attackIndex) {
-  const p = activePlayer();
-  if (!p.active || !state.currentWild) { log('Need active Pokemon and a wild opponent.'); return; }
-  const atk = (p.active.attacks||[])[attackIndex];
-  if (!atk) { log('No attack.'); return; }
-  if (!canPayCost(p.active, atk)) { log(`${p.active.name} cannot pay energy cost for ${atk.name} (needs: ${(atk.cost||[]).join(', ')||'none'}).`); return; }
-  const dmg = calcDamage(atk, p.active, state.currentWild.card);
-  state.currentWild.card.damage = clamp((state.currentWild.card.damage||0) + dmg, 0, 9999);
-  log(`${p.active.name} used ${atk.name} for ${dmg} damage${atk.effect ? ' (effect: '+atk.effect+')' : ''}. Wild ${state.currentWild.card.name} at ${Math.max(0,(state.currentWild.card.hp||0)-state.currentWild.card.damage)}/${state.currentWild.card.hp} HP.`);
-  if ((state.currentWild.card.hp||0) > 0 && state.currentWild.card.damage >= state.currentWild.card.hp) {
-    log(`Wild ${state.currentWild.card.name} is KO'd!`);
-  }
-  renderWild(); renderPlayer();
-}
-
-function wildAutoAttack() {
-  if (!state.currentWild) { log('No wild Pokemon.'); return; }
-  const p = activePlayer();
-  if (!p.active) { log('No active player Pokemon.'); return; }
-  const w = state.currentWild.card;
-  const attacks = w.attacks || [];
-  if (!attacks.length) { log(`Wild ${w.name} has no listed attacks.`); return; }
-  let chosen = attacks.find(a => canPayCost(w,a)) || attacks[0];
-  const affordable = canPayCost(w, chosen);
-  const dmg = calcDamage(chosen, w, p.active);
-  p.active.damage = clamp((p.active.damage||0) + dmg, 0, 9999);
-  log(`Wild ${w.name} used ${chosen.name}${!affordable ? ' (energy not tracked - auto playtest)' : ''} for ${dmg} damage${chosen.effect ? ' (effect: '+chosen.effect+')' : ''}. ${p.active.name} at ${Math.max(0,(p.active.hp||0)-p.active.damage)}/${p.active.hp} HP.`);
-  if ((p.active.hp||0) > 0 && p.active.damage >= p.active.hp) {
-    p.active.isKO = true;
-    log(`${p.active.name} is Knocked Out!`);
-    koActive(p);
-  }
-  renderPlayer(); renderWild();
 }
 
 function wildDefeatedByActive() {
@@ -1202,33 +1134,33 @@ function renderPokemonCardLarge(card, isActive) {
   const remaining = Math.max(0, hp - dmg);
   const pct = hp > 0 ? (remaining / hp) * 100 : 0;
   const energy = (card.attachedEnergy||[]).map(e=>`<span class="energy-dot" style="background:${typeColor(e.type)}" title="${escapeHtml(e.name)}"></span>`).join('');
-  const variants = (card.levelUps||[]).map(v=>`<span class="mini-pill">${escapeHtml(v.name)}</span>`).join('');
+  const variants = (card.levelUps||[]).map(v=>{ const sel = v.selectedAbility ? v.selectedAbility.label : 'ability'; return `<span class="mini-pill" title="${escapeHtml((v.selectedAbility?.kind||'') + ': ' + sel)}">+${escapeHtml(sel)}</span>`; }).join('');
   const attacks = (card.attacks||[]).slice(0,3).map((a,idx)=>`
     <button class="atk-row atk-btn" data-atk-idx="${idx}">
       <div class="atk-name">${escapeHtml(a.name||'Attack')}</div>
       <div class="atk-dmg">${escapeHtml(a.damage||'')}</div>
       <div class="atk-cost">${(a.cost||[]).map(t=>`<span class="energy-dot small-dot" style="background:${typeColor(t)}" title="${escapeHtml(t)}"></span>`).join('')}</div>
     </button>
-    ${a.effect ? `<div class="atk-effect">${escapeHtml(a.effect)}</div>` : ''}
   `).join('');
 
   return `
-    <div class="poke-card-large" data-play-uid="${escapeHtml(card.uid)}">
-      <div class="poke-card-art" id="activeArtClick">${cardImageHtml(card)}</div>
-      <div class="poke-card-info">
+    <div class="poke-card-large ${isActive ? 'is-active-card' : ''}" data-play-uid="${escapeHtml(card.uid)}">
+      <div class="poke-card-art" id="activeArtClick">
+        ${cardImageHtml(card)}
+        <div class="card-hp-overlay">
+          <div class="hp-bar"><div class="hp-fill" style="width:${pct}%; background:${pct>50?'#4fb86a':pct>25?'#e6b84a':'#e05a4a'}"></div></div>
+          <div class="hp-text overlay-hp-text">${remaining} / ${hp} HP ${dmg>0?`<span class="muted">(-${dmg})</span>`:''}</div>
+          <div class="overlay-energy">${energy || ''}</div>
+        </div>
+        ${variants ? `<div class="card-ability-overlay">${variants}</div>` : ''}
+      </div>
+      <div class="poke-card-info compact-info">
         <div class="poke-card-name">${escapeHtml(card.name)}</div>
-        <div class="poke-card-meta">${escapeHtml(cardMetaLine(card))}</div>
-        <div class="hp-bar"><div class="hp-fill" style="width:${pct}%; background:${pct>50?'#4fb86a':pct>25?'#e6b84a':'#e05a4a'}"></div></div>
-        <div class="hp-text">${remaining} / ${hp} HP ${dmg>0?`<span class="muted">(${dmg} dmg)</span>`:''}</div>
-        <div class="energy-row"><span class="muted small">Energy:</span> ${energy || '<span class="muted small">none</span>'}</div>
-        ${attacks ? `<div class="attacks">${attacks}</div>` : '<div class="muted small" style="margin-top:8px;">No attack data (see card image / physical card).</div>'}
-        <div class="variants-row"><span class="muted small">Variants (${(card.levelUps||[]).length}/3):</span> ${variants || '<span class="muted small">none</span>'}</div>
-        <div class="active-controls">
-          <button class="btn btn-small" id="dmgActive10">-10</button>
-          <button class="btn btn-small" id="dmgActive30">-30</button>
-          <button class="btn btn-small" id="healActive10">+10 heal</button>
-          <button class="btn btn-small" id="promoteBenchBtn">Promote bench</button>
-          <button class="btn btn-small" id="openActiveCardBtn">Card actions</button>
+        ${attacks ? `<div class="attacks">${attacks}</div>` : '<div class="muted small" style="margin-top:8px;">Tap Details for card text.</div>'}
+        <div class="active-controls compact-controls">
+          <button class="btn btn-small" id="healActive10">Heal +10</button>
+          <button class="btn btn-small" id="promoteBenchBtn">Switch</button>
+          <button class="btn btn-small" id="openActiveCardBtn">Details</button>
         </div>
       </div>
     </div>
@@ -1436,7 +1368,7 @@ function renderLocationSummary() {
 
 function renderWild() {
   if (!state.currentWild) {
-    els.wildSlot.innerHTML = `<div class="empty-slot">No current wild. Reveal one from the selected location pool.</div>`;
+    els.wildSlot.innerHTML = `<div class="empty-slot">No wild Pokemon right now. Use <strong>Attack</strong> on the map to encounter one.</div>`;
     return;
   }
   const w = state.currentWild.card;
@@ -1445,27 +1377,30 @@ function renderWild() {
   const remaining = Math.max(0, hp-dmg);
   const pct = hp>0 ? (remaining/hp)*100 : 0;
   const attacks = (w.attacks||[]).slice(0,3).map(a=>`
-    <div class="atk-row">
+    <div class="atk-row enemy-atk">
       <div class="atk-name">${escapeHtml(a.name||'Attack')}</div>
       <div class="atk-dmg">${escapeHtml(a.damage||'')}</div>
       <div class="atk-cost">${(a.cost||[]).map(t=>`<span class="energy-dot small-dot" style="background:${typeColor(t)}" title="${escapeHtml(t)}"></span>`).join('')}</div>
     </div>
-    ${a.effect ? `<div class="atk-effect">${escapeHtml(a.effect)}</div>` : ''}
   `).join('');
   els.wildSlot.innerHTML = `
     <div class="poke-card-large wild-card">
-      <div class="poke-card-art">${cardImageHtml(w)}</div>
-      <div class="poke-card-info">
-        <div class="poke-card-name">${escapeHtml(w.name)} <span class="muted small">(wild)</span></div>
-        <div class="poke-card-meta">${escapeHtml(cardMetaLine(w))}</div>
-        <div class="hp-bar"><div class="hp-fill" style="width:${pct}%; background:${pct>50?'#4fb86a':pct>25?'#e6b84a':'#e05a4a'}"></div></div>
-        <div class="hp-text">${remaining} / ${hp} HP ${dmg>0?`<span class="muted">(${dmg} dmg)</span>`:''} ${remaining <= hp/2 && hp>0 ? '<span class="warn-pill">Below half HP</span>' : ''}</div>
+      <div class="poke-card-art">
+        ${cardImageHtml(w)}
+        <div class="card-hp-overlay">
+          <div class="hp-bar"><div class="hp-fill" style="width:${pct}%; background:${pct>50?'#4fb86a':pct>25?'#e6b84a':'#e05a4a'}"></div></div>
+          <div class="hp-text overlay-hp-text">${remaining} / ${hp} HP ${remaining <= hp/2 && hp>0 ? '<span class="warn-pill">Half HP</span>' : ''}</div>
+        </div>
+      </div>
+      <div class="poke-card-info compact-info">
+        <div class="poke-card-name">${escapeHtml(w.name)}</div>
         ${attacks ? `<div class="attacks">${attacks}</div>` : '<div class="muted small" style="margin-top:8px;">No attack data.</div>'}
-        <div class="muted small" style="margin-top:8px;">Catch: discard 1 Energy from hand, flip coin. Heads = catch, tails = escape. If below half HP, reroll a failed flip once.</div>
+        <div class="muted small" style="margin-top:8px;">Catch = Heroic: discard 1 Energy, flip coin. Half HP gives one reroll on fail.</div>
       </div>
     </div>
   `;
 }
+
 let modalMode = null; // 'location' | 'card'
 let modalCard = null;
 let modalCardSource = null; // 'hand' | 'bench' | 'active' | 'search' | 'pool'
