@@ -12,7 +12,7 @@
       <div class="brand">
         <div class="eyebrow">Pokemon TCG Exploration Game</div>
         <h1 id="regionName">Pewter / Mt. Moon</h1>
-        <div class="subline" id="regionMeta"></div>
+        <p class="subline" id="regionMeta"></p>
       </div>
       <div class="topbar-controls">
         <label class="field">
@@ -32,15 +32,22 @@
       </div>
     </header>
 
-    <div class="info-strip">
-      <div class="info-pill"><span class="info-label">Badge / Goal</span><strong id="badgePill"></strong></div>
-      <div class="info-pill"><span class="info-label">Wild cap</span><strong id="statCap"></strong></div>
-      <div class="info-pill"><span class="info-label">Deck threshold</span><strong id="statThreshold"></strong></div>
-      <div class="info-pill hint"><span class="info-label">Play</span><strong>Drag tokens. Click a location for rules & seeds.</strong></div>
+    <div class="setup-bar">
+      <div class="setup-help">
+        <strong>How to play:</strong> drag your trainer token to a location, then click a location tile to see its rules and seed pool. Use your physical Pokemon cards for combat.
+      </div>
+      <div class="trainer-setup" id="trainerSetup"></div>
     </div>
 
     <main class="main">
       <section class="board-panel">
+        <div class="board-header">
+          <div class="board-meta">
+            <span class="meta-chip" id="badgePill"></span>
+            <span class="meta-chip muted-chip">Wild cap <strong id="statCap"></strong></span>
+            <span class="meta-chip muted-chip">Gym threshold <strong id="statThreshold"></strong></span>
+          </div>
+        </div>
         <div class="board" id="board">
           <img id="boardBg" class="board-bg" src="region1.jpeg" alt="" />
           <div class="board-overlay"></div>
@@ -62,6 +69,14 @@
         <div class="prompt-actions">
           <button id="prevPrompt" class="btn btn-ghost">Back</button>
           <button id="nextPrompt" class="btn btn-primary">Next</button>
+        </div>
+        <div class="quick-ref">
+          <div class="quick-ref-title">Quick ref</div>
+          <ul>
+            <li><strong>Move</strong> adjacent · <strong>Attack</strong> TCG combat · <strong>Heroic</strong> interact/catch/potion · <strong>Wild</strong> any</li>
+            <li><strong>Catch</strong> instead of attack: discard 1 Energy, flip coin (half HP = reroll failed flip once)</li>
+            <li><strong>Tokens</strong>: discard Energy = 1, Pokemon = retreat cost</li>
+          </ul>
         </div>
       </aside>
     </main>

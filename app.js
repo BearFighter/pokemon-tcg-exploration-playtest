@@ -111,12 +111,18 @@ const PROMPTS = [
   { title: "End / level up", text: "If a Pokemon defeated a wild/trainer Pokemon, gain 1 same-species variant (max 3; main = highest HP). At 3 level-ups you may evolve (resets to 1 card). End turn; next player clockwise." }
 ];
 
+const TRAINERS = {
+  boy: { label: 'Boy', src: 'boy-trainer.jpeg', pos: 'center 18%' },
+  girl: { label: 'Girl', src: 'lady-trainer.png', pos: 'center 18%' }
+};
+
 const state = {
   regionIndex: 0,
   playerCount: 2,
   selectedLocationId: null,
   promptIndex: 0,
   tokens: [],
+  trainerChoices: ['boy', 'girl', 'boy', 'girl'],
   seedCounts: {},
   dragging: null,
   dragOffset: {x:0,y:0}
@@ -140,6 +146,7 @@ const els = {
   stepCounter: document.getElementById('stepCounter'),
   prevPrompt: document.getElementById('prevPrompt'),
   nextPrompt: document.getElementById('nextPrompt'),
+  trainerSetup: document.getElementById('trainerSetup'),
   modalBackdrop: document.getElementById('modalBackdrop'),
   modalClose: document.getElementById('modalClose'),
   modalType: document.getElementById('modalType'),
@@ -272,9 +279,34 @@ function placeTokens() {
       id: 'p'+(i+1),
       label: 'P'+(i+1),
       cls: 'p'+(i+1),
-      x: start.x + (i - (state.playerCount-1)/2)*3.2,
+      trainer: state.trainerChoices[i] || (i % 2 === 0 ? 'boy' : 'girl'),
+      x: start.x + (i - (state.playerCount-1)/2)*4.2,
       y: start.y + 8
     });
+  }
+  resolveOverlaps();
+}
+
+function resolveOverlaps() {
+  const minDist = 5.2; // percent units, enough to keep 54px tokens apart on typical board
+  for (let pass=0; pass<8; pass++) {
+    for (let i=0;i<state.tokens.length;i++) {
+      for (let j=i+1;j<state.tokens.length;j++) {
+        const a = state.tokens[i], b = state.tokens[j];
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        let dist = Math.sqrt(dx*dx + dy*dy);
+        if (dist === 0) { dx = 0.8; dy = 0.4; dist = Math.sqrt(dx*dx+dy*dy); }
+        if (dist < minDist) {
+          const push = (minDist - dist) / 2;
+          const nx = dx / dist, ny = dy / dist;
+          a.x = Math.max(2, Math.min(98, a.x - nx * push));
+          a.y = Math.max(2, Math.min(98, a.y - ny * push));
+          b.x = Math.max(2, Math.min(98, b.x + nx * push));
+          b.y = Math.max(2, Math.min(98, b.y + ny * push));
+        }
+      }
+    }
   }
 }
 
@@ -287,6 +319,7 @@ function render() {
   els.statThreshold.textContent = r.threshold;
   renderArt(r);
   renderLocations(r);
+  renderTrainerSetup();
   renderTokens();
   renderPrompt();
 }
@@ -350,14 +383,41 @@ function renderLocations(r) {
 function renderTokens() {
   els.tokensLayer.innerHTML = '';
   state.tokens.forEach(t => {
+    const tr = TRAINERS[t.trainer] || TRAINERS.boy;
     const el = document.createElement('div');
     el.className = `token ${t.cls}`;
     el.style.left = t.x + '%';
     el.style.top = t.y + '%';
-    el.textContent = t.label;
+    el.title = `${t.label} (${tr.label} trainer)`;
+    el.innerHTML = `<img src="${tr.src}" alt="${tr.label} trainer" style="object-position:${tr.pos}" /><span class="token-label">${t.label}</span>`;
     el.addEventListener('pointerdown', (e) => startDrag(e, t.id));
     els.tokensLayer.appendChild(el);
   });
+}
+
+function renderTrainerSetup() {
+  els.trainerSetup.innerHTML = '';
+  for (let i=0;i<state.playerCount;i++) {
+    const wrap = document.createElement('div');
+    wrap.className = 'trainer-picker';
+    wrap.innerHTML = `<span class="trainer-picker-label">P${i+1}</span>`;
+    ['boy','girl'].forEach(key => {
+      const tr = TRAINERS[key];
+      const btn = document.createElement('button');
+      btn.className = `trainer-choice ${(state.trainerChoices[i]||'boy')===key ? 'active' : ''}`;
+      btn.title = `Player ${i+1}: ${tr.label} trainer`;
+      btn.innerHTML = `<img src="${tr.src}" alt="${tr.label}" style="object-position:${tr.pos}" />`;
+      btn.addEventListener('click', () => {
+        state.trainerChoices[i] = key;
+        const tok = state.tokens.find(t => t.id === 'p'+(i+1));
+        if (tok) tok.trainer = key;
+        renderTrainerSetup();
+        renderTokens();
+      });
+      wrap.appendChild(btn);
+    });
+    els.trainerSetup.appendChild(wrap);
+  }
 }
 
 function startDrag(e, tokenId) {
@@ -379,6 +439,7 @@ function startDrag(e, tokenId) {
   };
   const up = () => {
     state.dragging = null;
+    resolveOverlaps();
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);
     renderTokens();
