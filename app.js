@@ -850,6 +850,8 @@ function catchAttempt() {
       log(`Caught ${caught.name}! Roster full (6) — placed in hand for you to manage manually.`);
     }
     state.currentWild = null;
+    const bo=document.getElementById('battle-overlay'); if(bo) bo.classList.add('hidden');
+    showToast(`Caught ${caught.name}!`);
   } else {
     log(`Catch failed. ${w.name} escaped!`);
     // escapes -> shuffle back into pool
@@ -958,6 +960,8 @@ function wildDefeatedByActive() {
   state.currentWild = null;
   renderPool(); renderWild();
   renderPlayer();
+  const bo=document.getElementById('battle-overlay'); if(bo) bo.classList.add('hidden');
+  showToast('Victory! Choose a variant to level up.');
   // scroll to search
   document.getElementById('searchName').focus();
 }
@@ -1791,16 +1795,20 @@ function resolveOverlaps() {
 
 function render() {
   const r = currentRegion();
-  els.regionName.textContent = r.name;
-  els.regionMeta.textContent = r.meta;
-  els.badgePill.textContent = r.id === 6 ? r.badge : `${r.badge} badge`;
-  els.statCap.textContent = r.capLabel;
-  els.statThreshold.textContent = r.threshold;
+  if (els.regionName) els.regionName.textContent = r.name;
+  if (els.regionMeta) els.regionMeta.textContent = r.meta;
+  if (els.badgePill) els.badgePill.textContent = r.id === 6 ? r.badge : `${r.badge} badge`;
+  if (els.statCap) els.statCap.textContent = r.capLabel;
+  if (els.statThreshold) els.statThreshold.textContent = r.threshold;
+  const badgeHud = document.getElementById('badgeHud');
+  if (badgeHud) badgeHud.textContent = r.id === 6 ? 'Elite 4' : `Badge: ${r.badge}`;
   renderArt(r);
   renderLocations(r);
   renderTrainerSetup();
   renderTokens();
   renderPrompt();
+  renderLocationSummary();
+  updateTokenUI();
 }
 
 function renderArt(r) {
@@ -2029,7 +2037,15 @@ function init() {
   });
   if (spendAttackBtn) spendAttackBtn.addEventListener('click', () => {
     const p=activePlayer(); if(!p||p.actionTokens<=0){ log('No action tokens.'); return; }
-    state.pendingAction = 'attack'; updateTokenUI(); log(`${p.name} prepared Attack (tap a location to start encounter). Token will be spent on encounter.`);
+    // if already at selected location, attack immediately
+    const here = nearestLocationIdForPlayer(state.activePlayer);
+    if (state.selectedLocationId && here === state.selectedLocationId) {
+      p.actionTokens -= 1; state.pendingAction=null; renderPlayer();
+      log(`${p.name} used Attack action.`);
+      startEncounterAtLocation(state.selectedLocationId);
+      return;
+    }
+    state.pendingAction = 'attack'; updateTokenUI(); log(`Attack: tap a location to encounter (token spent on encounter).`);
   });
   if (spendHeroicBtn) spendHeroicBtn.addEventListener('click', () => {
     const p=activePlayer(); if(!p||p.actionTokens<=0){ log('No action tokens.'); return; }
@@ -2042,11 +2058,18 @@ function init() {
   const locationActionBtn = document.getElementById('locationActionBtn');
   if (locationActionBtn) locationActionBtn.addEventListener('click', () => {
     if (!state.selectedLocationId) { log('Select a location first.'); return; }
-    // default investigate = start encounter (uses no token automatically; player should spend Attack/Heroic)
+    const p=activePlayer();
+    if(!p||p.actionTokens<=0){ log('No action tokens. Discard a card for tokens, then Attack.'); showToast('Need an action token'); return; }
+    p.actionTokens -= 1; state.pendingAction=null; renderPlayer();
+    log(`${p.name} spent 1 action token to investigate ${getLocation(state.selectedLocationId)?.name || 'location'}.`);
     startEncounterAtLocation(state.selectedLocationId);
   });
   const runBtn = document.getElementById('runBtn');
-  if (runBtn) runBtn.addEventListener('click', () => { if(state.currentWild){ wildEscapes(); showScreen('map-screen'); } else { showScreen('map-screen'); } });
+  if (runBtn) runBtn.addEventListener('click', () => { 
+    if(state.currentWild){ wildEscapes(); } 
+    const bo=document.getElementById('battle-overlay'); if(bo) bo.classList.add('hidden');
+    showScreen('map-screen'); 
+  });
   els.pokemonCenterBtn.addEventListener('click', () => pokemonCenter(activePlayer()));
   const healBattleBtn = document.getElementById('healBattleBtn');
   if (healBattleBtn) healBattleBtn.addEventListener('click', () => healBetweenBattles(activePlayer()));
@@ -2118,7 +2141,7 @@ function init() {
   els.wildDefeatBtn.addEventListener('click', wildDefeatedByActive);
   els.wildEscapeBtn.addEventListener('click', wildEscapes);
   const endBattleBtn = document.getElementById('endBattleBtn');
-  if (endBattleBtn) endBattleBtn.addEventListener('click', ()=> endBattleReturnSurvivors(activePlayer()));
+  if (endBattleBtn) endBattleBtn.addEventListener('click', ()=> { endBattleReturnSurvivors(activePlayer()); const bo=document.getElementById('battle-overlay'); if(bo) bo.classList.add('hidden'); });
 
   // seed players
   ensurePlayers();
@@ -2154,20 +2177,125 @@ function renderNavStatus() {
 }
 
 function showScreen(screenId) {
+  // Legacy support + new UI
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === screenId));
   document.querySelectorAll('.mode-tab[data-screen]').forEach(btn => btn.classList.toggle('active', btn.dataset.screen === screenId));
-  // keep nav status fresh
+  // New: battle overlay
+  const bo = document.getElementById('battle-overlay');
+  if (screenId === 'combat-screen' && bo) bo.classList.remove('hidden');
   renderNavStatus();
-  // scroll to top of app on switch for mobile
-  const nav = document.querySelector('.mode-nav');
-  if (nav) { const y = nav.getBoundingClientRect().top + window.scrollY - 10; window.scrollTo({top: Math.max(0,y), behavior:'smooth'}); }
 }
 
 // Patch renderPlayer to wire active controls after DOM insert
 const _renderPlayer = renderPlayer;
 renderPlayer = function() { _renderPlayer(); wireActiveControls(); renderNavStatus(); };
 
+
+function initStartScreen() {
+  const startScreen = document.getElementById('start-screen');
+  const gameScreen = document.getElementById('game-screen');
+  const startBtn = document.getElementById('startGameBtn');
+  const starterNameInput = document.getElementById('starterNameInput');
+  const startStatus = document.getElementById('startStatus');
+  const backToMenuBtn = document.getElementById('backToMenuBtn');
+  const openPartyBtn = document.getElementById('openPartyBtn');
+  const closePartyBtn = document.getElementById('closePartyBtn');
+  const partyDrawer = document.getElementById('party-drawer');
+  const closeBattleBtn = document.getElementById('closeBattleBtn');
+
+  document.querySelectorAll('[data-trainer]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-trainer]').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      state.trainerChoices[0] = btn.dataset.trainer;
+      placeTokens(); renderTokens();
+    });
+  });
+  document.querySelectorAll('[data-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-mode]').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      state.seedMode = btn.dataset.mode;
+      const sm = document.getElementById('seedMode');
+      if (sm) sm.value = state.seedMode;
+    });
+  });
+  document.querySelectorAll('.starter-suggest').forEach(btn => {
+    btn.addEventListener('click', () => { if(starterNameInput) starterNameInput.value = btn.dataset.name || btn.textContent.trim(); });
+  });
+
+  if (backToMenuBtn) backToMenuBtn.addEventListener('click', () => {
+    if (!confirm('Return to menu? Current run stays in memory until New game.')) return;
+    if (gameScreen) gameScreen.classList.add('hidden');
+    if (startScreen) startScreen.classList.remove('hidden');
+  });
+  if (openPartyBtn) openPartyBtn.addEventListener('click', () => { if(partyDrawer) partyDrawer.classList.remove('hidden'); });
+  if (closePartyBtn) closePartyBtn.addEventListener('click', () => { if(partyDrawer) partyDrawer.classList.add('hidden'); });
+  if (partyDrawer) partyDrawer.addEventListener('click', (e)=>{ if(e.target===partyDrawer) partyDrawer.classList.add('hidden'); });
+  if (closeBattleBtn) closeBattleBtn.addEventListener('click', () => { const bo=document.getElementById('battle-overlay'); if(bo) bo.classList.add('hidden'); });
+
+  if (startBtn) startBtn.addEventListener('click', async () => {
+    const name = (starterNameInput?.value || 'Bulbasaur').trim();
+    startBtn.disabled = true;
+    if (startStatus) startStatus.textContent = 'Setting up your journey...';
+    try {
+      newDigitalGame();
+      state.seedMode = document.querySelector('[data-mode].active')?.dataset.mode || 'lore';
+      const sm = document.getElementById('seedMode'); if (sm) sm.value = state.seedMode;
+      const trainer = document.querySelector('[data-trainer].active')?.dataset.trainer || 'boy';
+      state.trainerChoices[0] = trainer; placeTokens(); renderTokens();
+      // quick starter inline
+      const p = activePlayer();
+      const results = await searchCardsApi({name, stage:'Basic'});
+      if (results && results.length) {
+        const full = await getCardDetail(results[0].id);
+        const card = makeCardInstance(full);
+        p.active = card;
+        const type = (card.types && card.types[0]) || 'Colorless';
+        let img=null; try{ img = await findEnergyCardImage(type);}catch{}
+        for(let i=0;i<6;i++){ const e=makeEnergyCard(type); if(img) e.image=img; p.deck.push(e); }
+        p.deck = shuffle(p.deck);
+        drawCards(p,5);
+        log(`Starter ready: ${card.name} + 6 ${type} Energy.`);
+      } else {
+        log('Starter not found. Use Party search to add one.');
+      }
+      renderPlayer();
+      if (startScreen) startScreen.classList.add('hidden');
+      if (gameScreen) gameScreen.classList.remove('hidden');
+      showToast('Your journey begins!');
+    } catch(e) {
+      console.error(e);
+      log('Start failed: ' + e.message);
+      if (startStatus) startStatus.textContent = 'Could not load starter from TCGdex. Check connection and try again.';
+    } finally {
+      startBtn.disabled = false;
+      if (startStatus) startStatus.textContent = '';
+    }
+  });
+}
+
+function showToast(msg) {
+  const t = document.getElementById('mapToast');
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  t.classList.add('show');
+  setTimeout(()=>{ t.classList.remove('show'); t.classList.add('hidden'); }, 1800);
+}
+
+// show battle overlay when revealWild happens
+const _revealWild = revealWild;
+revealWild = function(locId) {
+  _revealWild(locId);
+  const bo = document.getElementById('battle-overlay');
+  if (bo) bo.classList.remove('hidden');
+  showScreen('map-screen');
+};
+
 init();
+initStartScreen();
+
 
 
 
