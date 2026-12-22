@@ -86,7 +86,7 @@ select { min-width:150px; }
 
 /* Location cards */
 .loc-card {
-  position:absolute; width:150px; aspect-ratio:1/1; transform:translate(-50%,-50%);
+  position:absolute; width:124px; aspect-ratio:1/1; transform:translate(-50%,-50%);
   background:#1a241d; border:3px solid #7fa889; border-radius:14px;
   padding:0; cursor:pointer; box-shadow:0 8px 18px rgba(0,0,0,0.32);
   transition:transform .08s ease, filter .08s ease; overflow:hidden;
@@ -110,7 +110,7 @@ select { min-width:150px; }
 
 /* Tokens */
 .token {
-  position:absolute; width:54px; height:54px; border-radius:50%; transform:translate(-50%,-50%);
+  position:absolute; width:50px; height:50px; border-radius:50%; transform:translate(-50%,-50%);
   border:3px solid #f3d36f; box-shadow:0 6px 14px rgba(0,0,0,0.4);
   pointer-events:auto; cursor:grab; user-select:none; z-index:5; overflow:hidden; background:#334438;
 }

@@ -1,4 +1,4 @@
-const REGIONS = [
+﻿const REGIONS = [
   {
     id: 1,
     name: "Pewter / Mt. Moon",
@@ -8,12 +8,12 @@ const REGIONS = [
     theme: ["#7bbf6a", "#3a6a46", "#8ea86a"],
     meta: "Starting gym area. Stage 1 wilds up to 75 HP.",
     locations: [
-      { id:"r1-center", name:"Pewter Pokemon Center", type:"pokemon-center", x:50, y:15, desc:"Heal up and reset your resources before heading back out." },
-      { id:"r1-grass1", name:"Route 2 Tall Grass", type:"tall-grass", x:18, y:36, desc:"Wild Pokemon appear in the tall grass." },
-      { id:"r1-town", name:"Pewter Town", type:"town", x:82, y:36, desc:"A safe town hub for planning your route." },
-      { id:"r1-dungeon", name:"Mt. Moon", type:"dungeon", x:18, y:66, desc:"A cave dungeon with trainers and predictable cave Pokemon." },
-      { id:"r1-gym", name:"Pewter Gym", type:"gym", x:82, y:66, desc:"Brock's Rock-type gym.", leader:"Brock (Rock)" },
-      { id:"r1-grass2", name:"Route 3 Tall Grass", type:"tall-grass", x:50, y:86, desc:"More wild Pokemon along the road." }
+      { id:"r1-center", name:"Pewter Pokemon Center", type:"pokemon-center", x:50, y:16, desc:"Heal up and reset your resources before heading back out." },
+      { id:"r1-grass1", name:"Route 2 Tall Grass", type:"tall-grass", x:14, y:35, desc:"Wild Pokemon appear in the tall grass." },
+      { id:"r1-town", name:"Pewter Town", type:"town", x:86, y:35, desc:"A safe town hub for planning your route." },
+      { id:"r1-dungeon", name:"Mt. Moon", type:"dungeon", x:14, y:68, desc:"A cave dungeon with trainers and predictable cave Pokemon." },
+      { id:"r1-gym", name:"Pewter Gym", type:"gym", x:86, y:68, desc:"Brock's Rock-type gym.", leader:"Brock (Rock)" },
+      { id:"r1-grass2", name:"Route 3 Tall Grass", type:"tall-grass", x:50, y:84, desc:"More wild Pokemon along the road." }
     ]
   },
   {
@@ -25,12 +25,12 @@ const REGIONS = [
     theme: ["#6fb7e8", "#2f5f86", "#74c9c2"],
     meta: "Water-route hub. Wilds up to 125 HP.",
     locations: [
-      { id:"r2-center", name:"Cerulean Pokemon Center", type:"pokemon-center", x:50, y:15, desc:"Heal up and reset your resources." },
-      { id:"r2-grass1", name:"Route 24 Tall Grass", type:"tall-grass", x:18, y:36, desc:"Wild Pokemon appear in the tall grass." },
-      { id:"r2-town", name:"Cerulean City", type:"town", x:82, y:36, desc:"A busy city hub between routes." },
-      { id:"r2-dungeon", name:"Seaside Cave", type:"dungeon", x:18, y:66, desc:"A cave dungeon with trainers and type-appropriate encounters." },
-      { id:"r2-gym", name:"Cerulean Gym", type:"gym", x:82, y:66, desc:"Misty's Water-type gym.", leader:"Misty (Water)" },
-      { id:"r2-grass2", name:"Route 6 Tall Grass", type:"tall-grass", x:50, y:86, desc:"Wild Pokemon along the road to Vermilion." }
+      { id:"r2-center", name:"Cerulean Pokemon Center", type:"pokemon-center", x:50, y:16, desc:"Heal up and reset your resources." },
+      { id:"r2-grass1", name:"Route 24 Tall Grass", type:"tall-grass", x:14, y:35, desc:"Wild Pokemon appear in the tall grass." },
+      { id:"r2-town", name:"Cerulean City", type:"town", x:86, y:35, desc:"A busy city hub between routes." },
+      { id:"r2-dungeon", name:"Seaside Cave", type:"dungeon", x:14, y:68, desc:"A cave dungeon with trainers and type-appropriate encounters." },
+      { id:"r2-gym", name:"Cerulean Gym", type:"gym", x:86, y:68, desc:"Misty's Water-type gym.", leader:"Misty (Water)" },
+      { id:"r2-grass2", name:"Route 6 Tall Grass", type:"tall-grass", x:50, y:84, desc:"Wild Pokemon along the road to Vermilion." }
     ]
   },
   {
@@ -42,12 +42,12 @@ const REGIONS = [
     theme: ["#8ed06a", "#4a6a3d", "#a6c86a"],
     meta: "Grass/cave hub. Wilds up to 175 HP.",
     locations: [
-      { id:"r3-center", name:"Celadon Pokemon Center", type:"pokemon-center", x:50, y:15, desc:"Heal up and reset your resources." },
-      { id:"r3-grass1", name:"Route 7 Tall Grass", type:"tall-grass", x:18, y:36, desc:"Wild Pokemon appear in the tall grass." },
-      { id:"r3-town", name:"Celadon City", type:"town", x:82, y:36, desc:"A major city hub." },
-      { id:"r3-dungeon", name:"Rock Tunnel", type:"dungeon", x:18, y:66, desc:"Dark cave with rock/cave-type encounters and trainers." },
-      { id:"r3-gym", name:"Celadon Gym", type:"gym", x:82, y:66, desc:"Erika's Grass-type gym.", leader:"Erika (Grass)" },
-      { id:"r3-grass2", name:"Route 8 Tall Grass", type:"tall-grass", x:50, y:86, desc:"Wild Pokemon along the route." }
+      { id:"r3-center", name:"Celadon Pokemon Center", type:"pokemon-center", x:50, y:16, desc:"Heal up and reset your resources." },
+      { id:"r3-grass1", name:"Route 7 Tall Grass", type:"tall-grass", x:14, y:35, desc:"Wild Pokemon appear in the tall grass." },
+      { id:"r3-town", name:"Celadon City", type:"town", x:86, y:35, desc:"A major city hub." },
+      { id:"r3-dungeon", name:"Rock Tunnel", type:"dungeon", x:14, y:68, desc:"Dark cave with rock/cave-type encounters and trainers." },
+      { id:"r3-gym", name:"Celadon Gym", type:"gym", x:86, y:68, desc:"Erika's Grass-type gym.", leader:"Erika (Grass)" },
+      { id:"r3-grass2", name:"Route 8 Tall Grass", type:"tall-grass", x:50, y:84, desc:"Wild Pokemon along the route." }
     ]
   },
   {
@@ -59,12 +59,12 @@ const REGIONS = [
     theme: ["#b79adf", "#5a4a78", "#8fa06f"],
     meta: "Poison/ghost-flavor hub. Wilds up to 250 HP.",
     locations: [
-      { id:"r4-center", name:"Fuchsia Pokemon Center", type:"pokemon-center", x:50, y:15, desc:"Heal up and reset your resources." },
-      { id:"r4-grass1", name:"Route 15 Tall Grass", type:"tall-grass", x:18, y:36, desc:"Wild Pokemon appear in the tall grass." },
-      { id:"r4-town", name:"Lavender Town", type:"town", x:82, y:36, desc:"A quiet town near the tower." },
-      { id:"r4-dungeon", name:"Pokemon Tower", type:"dungeon", x:18, y:66, desc:"A spooky dungeon with themed encounters and trainers." },
-      { id:"r4-gym", name:"Fuchsia Gym", type:"gym", x:82, y:66, desc:"Koga's Poison-type gym.", leader:"Koga (Poison)" },
-      { id:"r4-grass2", name:"Safari-area Tall Grass", type:"tall-grass", x:50, y:86, desc:"Dense grass with stronger wild Pokemon." }
+      { id:"r4-center", name:"Fuchsia Pokemon Center", type:"pokemon-center", x:50, y:16, desc:"Heal up and reset your resources." },
+      { id:"r4-grass1", name:"Route 15 Tall Grass", type:"tall-grass", x:14, y:35, desc:"Wild Pokemon appear in the tall grass." },
+      { id:"r4-town", name:"Lavender Town", type:"town", x:86, y:35, desc:"A quiet town near the tower." },
+      { id:"r4-dungeon", name:"Pokemon Tower", type:"dungeon", x:14, y:68, desc:"A spooky dungeon with themed encounters and trainers." },
+      { id:"r4-gym", name:"Fuchsia Gym", type:"gym", x:86, y:68, desc:"Koga's Poison-type gym.", leader:"Koga (Poison)" },
+      { id:"r4-grass2", name:"Safari-area Tall Grass", type:"tall-grass", x:50, y:84, desc:"Dense grass with stronger wild Pokemon." }
     ]
   },
   {
@@ -76,12 +76,12 @@ const REGIONS = [
     theme: ["#e3a86a", "#7a4f3a", "#c28a62"],
     meta: "Final gym gate before Elite 4. Wilds up to 300 HP.",
     locations: [
-      { id:"r5-center", name:"Viridian Pokemon Center", type:"pokemon-center", x:50, y:15, desc:"Last major stop before the endgame." },
-      { id:"r5-grass1", name:"Route 22 Tall Grass", type:"tall-grass", x:18, y:36, desc:"Wild Pokemon appear in the tall grass." },
-      { id:"r5-town", name:"Saffron City", type:"town", x:82, y:36, desc:"The big city hub." },
-      { id:"r5-dungeon", name:"Victory Road Approach", type:"dungeon", x:18, y:66, desc:"A tough dungeon path with trainers and strong encounters." },
-      { id:"r5-gym", name:"Viridian Gym", type:"gym", x:82, y:66, desc:"Giovanni's Ground-type gym.", leader:"Giovanni (Ground)" },
-      { id:"r5-grass2", name:"Route 23 Tall Grass", type:"tall-grass", x:50, y:86, desc:"Wild Pokemon on the way to the Plateau." }
+      { id:"r5-center", name:"Viridian Pokemon Center", type:"pokemon-center", x:50, y:16, desc:"Last major stop before the endgame." },
+      { id:"r5-grass1", name:"Route 22 Tall Grass", type:"tall-grass", x:14, y:35, desc:"Wild Pokemon appear in the tall grass." },
+      { id:"r5-town", name:"Saffron City", type:"town", x:86, y:35, desc:"The big city hub." },
+      { id:"r5-dungeon", name:"Victory Road Approach", type:"dungeon", x:14, y:68, desc:"A tough dungeon path with trainers and strong encounters." },
+      { id:"r5-gym", name:"Viridian Gym", type:"gym", x:86, y:68, desc:"Giovanni's Ground-type gym.", leader:"Giovanni (Ground)" },
+      { id:"r5-grass2", name:"Route 23 Tall Grass", type:"tall-grass", x:50, y:84, desc:"Wild Pokemon on the way to the Plateau." }
     ]
   },
   {
@@ -94,11 +94,11 @@ const REGIONS = [
     meta: "Elite 4 run. No Pokemon Center healing between fights. KO restarts run.",
     locations: [
       { id:"r6-center", name:"Indigo Pokemon Center", type:"pokemon-center", x:50, y:14, desc:"Final stop before the Elite 4 run." },
-      { id:"r6-e1", name:"Lorelei", type:"elite4", x:17, y:36, desc:"Elite 4 member #1.", leader:"Lorelei (Ice/Water)" },
-      { id:"r6-e2", name:"Bruno", type:"elite4", x:83, y:36, desc:"Elite 4 member #2.", leader:"Bruno (Fighting)" },
-      { id:"r6-e3", name:"Agatha", type:"elite4", x:17, y:68, desc:"Elite 4 member #3.", leader:"Agatha (Ghost/Poison)" },
-      { id:"r6-e4", name:"Lance", type:"elite4", x:83, y:68, desc:"Elite 4 member #4.", leader:"Lance (Dragon)" },
-      { id:"r6-champ", name:"Champion Blue", type:"elite4", x:50, y:88, desc:"Final champion fight.", leader:"Champion Blue (Mixed)" }
+      { id:"r6-e1", name:"Lorelei", type:"elite4", x:14, y:36, desc:"Elite 4 member #1.", leader:"Lorelei (Ice/Water)" },
+      { id:"r6-e2", name:"Bruno", type:"elite4", x:86, y:36, desc:"Elite 4 member #2.", leader:"Bruno (Fighting)" },
+      { id:"r6-e3", name:"Agatha", type:"elite4", x:14, y:68, desc:"Elite 4 member #3.", leader:"Agatha (Ghost/Poison)" },
+      { id:"r6-e4", name:"Lance", type:"elite4", x:86, y:68, desc:"Elite 4 member #4.", leader:"Lance (Dragon)" },
+      { id:"r6-champ", name:"Champion Blue", type:"elite4", x:50, y:86, desc:"Final champion fight.", leader:"Champion Blue (Mixed)" }
     ]
   }
 ];
@@ -274,36 +274,40 @@ function placeTokens() {
   const r = currentRegion();
   const start = r.locations.find(l => l.type === 'pokemon-center') || r.locations[0];
   state.tokens = [];
+  const offsets = [
+    {x:-4.5, y:6.5}, {x:4.5, y:6.5}, {x:-4.5, y:13.5}, {x:4.5, y:13.5}
+  ];
   for (let i=0;i<state.playerCount;i++) {
+    const o = offsets[i] || {x:(i*5), y:8};
     state.tokens.push({
       id: 'p'+(i+1),
       label: 'P'+(i+1),
       cls: 'p'+(i+1),
       trainer: state.trainerChoices[i] || (i % 2 === 0 ? 'boy' : 'girl'),
-      x: start.x + (i - (state.playerCount-1)/2)*4.2,
-      y: start.y + 8
+      x: Math.max(4, Math.min(96, start.x + o.x)),
+      y: Math.max(4, Math.min(96, start.y + o.y))
     });
   }
   resolveOverlaps();
 }
 
 function resolveOverlaps() {
-  const minDist = 5.2; // percent units, enough to keep 54px tokens apart on typical board
-  for (let pass=0; pass<8; pass++) {
+  const minDist = 7.2; // keep tokens clearly separated
+  for (let pass=0; pass<12; pass++) {
     for (let i=0;i<state.tokens.length;i++) {
       for (let j=i+1;j<state.tokens.length;j++) {
         const a = state.tokens[i], b = state.tokens[j];
         let dx = b.x - a.x;
         let dy = b.y - a.y;
         let dist = Math.sqrt(dx*dx + dy*dy);
-        if (dist === 0) { dx = 0.8; dy = 0.4; dist = Math.sqrt(dx*dx+dy*dy); }
+        if (dist === 0) { dx = 1; dy = 0.6; dist = Math.sqrt(dx*dx+dy*dy); }
         if (dist < minDist) {
           const push = (minDist - dist) / 2;
           const nx = dx / dist, ny = dy / dist;
-          a.x = Math.max(2, Math.min(98, a.x - nx * push));
-          a.y = Math.max(2, Math.min(98, a.y - ny * push));
-          b.x = Math.max(2, Math.min(98, b.x + nx * push));
-          b.y = Math.max(2, Math.min(98, b.y + ny * push));
+          a.x = Math.max(3, Math.min(97, a.x - nx * push));
+          a.y = Math.max(3, Math.min(97, a.y - ny * push));
+          b.x = Math.max(3, Math.min(97, b.x + nx * push));
+          b.y = Math.max(3, Math.min(97, b.y + ny * push));
         }
       }
     }
@@ -511,3 +515,5 @@ function syncSeedUI(loc) {
 }
 
 init();
+
+
