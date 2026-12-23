@@ -32,17 +32,41 @@
     "Pretending MissingNo. isn't there..."
   ];
   const el = () => document.getElementById('startLoadingText');
+  const gate = () => document.getElementById('startLoadingGate');
+  const fill = () => document.getElementById('startLoadingFill');
+  const detail = () => document.getElementById('startLoadingDetail');
   let i = Math.floor(Math.random() * jokes.length);
+  let creep = 8;
+
   function tick() {
+    const g = gate();
+    if (g && g.classList.contains('hidden')) return;
     const node = el();
-    if (!node) return;
-    // stop rotating once gate is hidden
-    const gate = document.getElementById('startLoadingGate');
-    if (gate && gate.classList.contains('hidden')) return;
-    node.textContent = jokes[i % jokes.length];
+    if (node) node.textContent = jokes[i % jokes.length];
     i++;
-    setTimeout(tick, 2200);
+    setTimeout(tick, 6000);
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tick);
-  else tick();
+
+  // Slow visual creep so the bar never looks dead during long downloads.
+  function creepTick() {
+    const g = gate();
+    if (g && g.classList.contains('hidden')) return;
+    const f = fill();
+    if (f) {
+      const current = parseFloat(f.style.width) || 0;
+      if (current < 92) {
+        creep = Math.min(92, Math.max(creep, current) + 0.8);
+        if (creep > current) f.style.width = creep.toFixed(1) + '%';
+      }
+    }
+    const d = detail();
+    if (d && (!d.textContent || d.textContent.trim() === 'Please wait' || d.textContent.trim() === '0%')) {
+      d.textContent = 'Downloading board assets...';
+    }
+    setTimeout(creepTick, 700);
+  }
+
+  function start() { tick(); creepTick(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
 })();

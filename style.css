@@ -702,3 +702,8 @@ a { color: #ffcb05; }
 .start-loading-title { margin:8px 0 10px; font-size:34px; color:#1f5fa8; }
 .start-loading-text { color:#4f5a45; margin:0 0 14px; font-weight:700; }
 .start-loading-gate.hidden { display:none !important; }
+
+/* Loading bar visibility on light start gate */
+.start-loading-card .loading-bar { height:18px; background:#d8d0b8; border:2px solid #2f2a1f; border-radius:4px; overflow:hidden; }
+.start-loading-card .loading-fill { height:100%; background:linear-gradient(90deg,#e3350d,#ffcb05,#4dad5b); transition:width 0.25s ease; }
+.start-loading-card .loading-detail { color:#3f4a39; font-size:13px; font-weight:800; margin-top:10px; min-height:1.2em; }

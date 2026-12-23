@@ -1,5 +1,5 @@
 /* Simple asset cache for local playtest. */
-const CACHE = 'kanto-journey-v5';
+const CACHE = 'kanto-journey-v6';
 
 self.addEventListener('install', (event) => { self.skipWaiting(); });
 self.addEventListener('activate', (event) => {
