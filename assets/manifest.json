@@ -1,0 +1,41 @@
+﻿{
+  "version": 1,
+  "notes": "Starter manifest for three.js playfield rebuild. Paths are relative to playtest-app/. Add scale/rotation tweaks after in-scene verification.",
+  "music": {
+    "subregion1": "assets/audio/music/Easy Listening/Loop/EasyListening - Breeze Loop.wav",
+    "subregion2": "assets/audio/music/Easy Listening/Loop/EasyListening - Lull Loop.wav",
+    "subregion3": "assets/audio/music/Easy Listening/Loop/EasyListening - Soothe Loop.wav",
+    "subregion4": "assets/audio/music/Easy Listening/Loop/EasyListening - Whisper Loop.wav",
+    "subregion5": "assets/audio/music/Easy Listening/Loop/EasyListening - Bliss Loop.wav",
+    "subregion6": "assets/audio/music/Easy Listening/Loop/EasyListening - Radiant Loop.wav",
+    "battle": "assets/audio/music/8-Bit/Loop/8Bit - Bobby Loop.wav"
+  },
+  "meshy": {
+    "trainers": {
+      "brock": "assets/meshy/Meshy_AI_BrockGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_BrockGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_BrockGameMiniatureTextured_20261222_image-to-3d-texture.fbx",
+      "misty": "assets/meshy/Meshy_AI_MistyGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_MistyGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_MistyGameMiniatureTextured_20261222_image-to-3d-texture.fbx",
+      "erika": "assets/meshy/Meshy_AI_ErikaGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_ErikaGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_ErikaGameMiniatureTextured_20261222_image-to-3d-texture.fbx",
+      "koga": "assets/meshy/Meshy_AI_KogaGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_KogaGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_KogaGameMiniatureTextured_20261222_image-to-3d-texture.fbx",
+      "giovanni": "assets/meshy/Meshy_AI_GiovanniGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_GiovanniGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_GiovanniGameMiniatureTextured_20261222_image-to-3d-texture.fbx",
+      "bruno": "assets/meshy/Meshy_AI_BrunoGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_BrunoGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_BrunoGameMiniatureTextured_20261222_image-to-3d-texture.fbx",
+      "agatha": "assets/meshy/Meshy_AI_AgathaGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_AgathaGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_AgathaGameMiniatureTextured_20261222_image-to-3d-texture.fbx",
+      "lance": "assets/meshy/Meshy_AI_LanceGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_LanceGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_LanceGameMiniatureTextured_20261222_image-to-3d-texture.fbx",
+      "blue": "assets/meshy/Meshy_AI_BlueGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_BlueGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_BlueGameMiniatureTextured_20261222_image-to-3d-texture.fbx",
+      "lorelei": "assets/meshy/Meshy_AI_LoreleiGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_LoreleiGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_LoreleiGameMiniatureTextured_20261222_image-to-3d-texture.fbx",
+      "red": "assets/meshy/Meshy_AI_RedGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_RedGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_RedGameMiniatureTextured_20261222_image-to-3d-texture.fbx",
+      "serena": "assets/meshy/Meshy_AI_SerenaGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_SerenaGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_SerenaGameMiniatureTextured_20261222_image-to-3d-texture.fbx",
+      "ethan": "assets/meshy/Meshy_AI_EthanGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_EthanGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_EthanGameMiniatureTextured_20261222_image-to-3d-texture.fbx",
+      "dawn": "assets/meshy/Meshy_AI_DawnGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_DawnGameMiniatureTextured_20261222_image-to-3d-texture_fbx/Meshy_AI_DawnGameMiniatureTextured_20261222_image-to-3d-texture.fbx"
+    },
+    "locations": {
+      "pokecenter": "assets/meshy/Meshy_AI_PokeCenterMiniature_20261222_image-to-3d-texture_fbx/Meshy_AI_PokeCenterMiniature_20261222_image-to-3d-texture_fbx/Meshy_AI_PokeCenterMiniature_20261222_image-to-3d-texture.fbx",
+      "pokegym": "assets/meshy/Meshy_AI_PokeGymMiniature_20261222_image-to-3d-texture_fbx/Meshy_AI_PokeGymMiniature_20261222_image-to-3d-texture_fbx/Meshy_AI_PokeGymMiniature_20261222_image-to-3d-texture.fbx",
+      "cave": "assets/meshy/Meshy_AI_CaveEntranceMiniature_20261222_image-to-3d-texture_fbx/Meshy_AI_CaveEntranceMiniature_20261222_image-to-3d-texture_fbx/Meshy_AI_CaveEntranceMiniature_20261222_image-to-3d-texture.fbx",
+      "townlab": "assets/meshy/Meshy_AI_TownLabMiniature_20261222_image-to-3d-texture_fbx/Meshy_AI_TownLabMiniature_20261222_image-to-3d-texture_fbx/Meshy_AI_TownLabMiniature_20261222_image-to-3d-texture.fbx",
+      "tallgrass": "assets/meshy/Meshy_AI_TallGrassMiniature_20261222_image-to-3d-texture_fbx/Meshy_AI_TallGrassMiniature_20261222_image-to-3d-texture_fbx/Meshy_AI_TallGrassMiniature_20261222_image-to-3d-texture.fbx"
+    }
+  },
+  "quaternius": {
+    "natureBase": "assets/quaternius/Ultimate Nature Pack by Quaternius/FBX/"
+  }
+}

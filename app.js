@@ -63,7 +63,7 @@ const REGIONS = [
 // (RBY reference: Kanto routes/towns/caves/gym leader types.)
 const LORE = {
   1: {
-    'tall-grass': ['Pidgey','Rattata','Spearow','Nidoran♀','Nidoran♂','Jigglypuff','Mankey','Caterpie','Weedle','Pikachu'],
+    'tall-grass': ['Pidgey','Rattata','Spearow','Nidoranâ™€','Nidoranâ™‚','Jigglypuff','Mankey','Caterpie','Weedle','Pikachu'],
     dungeon: ['Zubat','Geodude','Paras','Clefairy','Sandshrew'],
     gym: ['Geodude','Onix','Rhyhorn','Graveler'],
     town: []
@@ -101,8 +101,25 @@ const LORE = {
   }
 };
 
+
+// Factual Kanto (RBY) leader/Elite 4 species reference (lore). Used for digital boss seeding only.
+const LEADER_SPECIES = {
+  1: ['Geodude','Onix'],
+  2: ['Staryu','Starmie','Psyduck','Goldeen','Horsea','Seel'],
+  3: ['Victreebel','Tangela','Vileplume','Bellsprout','Oddish'],
+  4: ['Koffing','Muk','Weezing','Ekans','Arbok'],
+  5: ['Rhyhorn','Dugtrio','Nidoqueen','Nidoking','Rhydon','Persian'],
+  6: {
+    0: ['Dewgong','Cloyster','Slowbro','Jynx','Lapras'], // Lorelei
+    1: ['Onix','Hitmonchan','Hitmonlee','Machamp'], // Bruno
+    2: ['Gengar','Golbat','Haunter','Arbok'], // Agatha
+    3: ['Gyarados','Dragonair','Aerodactyl','Dragonite'], // Lance
+    4: ['Pidgeot','Alakazam','Rhydon','Exeggutor','Gyarados','Arcanine'] // Blue
+  }
+};
+
 const PROMPTS = [
-  { title: "Start of turn", text: "Draw 1 card. If all your Pokemon are KO'd, wake at Pokemon Center: return full discard pile to deck and refresh potions. Elite 4 KO = restart the Elite 4 run." },
+  { title: "Start of turn", text: "Draw 1 card. If all your Pokemon are KO'd, wake at Pokemon Center: return full discard pile to deck. Potions refill at Town Centers. Elite 4 KO = restart the Elite 4 run." },
   { title: "Gain action tokens", text: "Discard cards from hand to gain action tokens. Energy = 1 token. Pokemon = tokens equal to its retreat cost (that Pokemon can't be used until potion or Pokemon Center). Tokens can be saved." },
   { title: "Take actions", text: "Spend action tokens in any order (once per token). Move (adjacent location), Attack (standard TCG combat / engage), Heroic Action (interact: catch, potion, Pokemon Center, objective), Wild = any." },
   { title: "Encounter / catch", text: "Resolve encounters with standard TCG combat using physical cards. Catch = instead of an attack: discard 1 Energy from hand, flip coin (heads catch, tails escape). If target below half HP, flip a failed flip once. Defeated-not-caught wilds shuffle back into pool." },
@@ -110,8 +127,10 @@ const PROMPTS = [
 ];
 
 const TRAINERS = {
-  boy: { label: 'Boy', src: 'boy-trainer.jpeg', pos: 'center 18%' },
-  girl: { label: 'Girl', src: 'lady-trainer.png', pos: 'center 18%' }
+  ethan: { label: 'Ethan', src: 'boy-trainer.jpeg', pos: 'center 18%' },
+  trainer: { label: 'Trainer', src: 'boy-trainer.jpeg', pos: 'center 18%' },
+  dawn: { label: 'Dawn', src: 'lady-trainer.png', pos: 'center 18%' },
+  serena: { label: 'Serena', src: 'lady-trainer.png', pos: 'center 18%' }
 };
 
 function uid() { return 'c' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
@@ -122,21 +141,25 @@ function escapeHtml(s){ return String(s??'').replace(/[&<>"']/g, m=>({ '&':'&amp
 
 const state = {
   regionIndex: 0,
-  playerCount: 2,
+  playerCount: 1,
   selectedLocationId: null,
   promptIndex: 0,
   tokens: [],
-  trainerChoices: ['boy', 'girl', 'boy', 'girl'],
+  trainerChoices: ['ethan', 'trainer', 'dawn', 'serena'],
   seedCounts: {},
   locationPools: {}, // locId -> [cardInstance]
   activePlayer: 0,
   players: [],
-  currentWild: null, // { card, damage, locId }
+  currentWild: null, // { card, damage, locId, context? }
   log: [],
   seedMode: 'lore', // 'lore' | 'chaos' (collection mode concept only)
   pendingAction: null, // 'move' | 'attack' | 'heroic' | null
   dragging: null,
-  dragOffset: {x:0,y:0}
+  dragOffset: {x:0,y:0},
+  gymProgress: {}, // regionId -> { dungeonCleared, gymTrainersCleared, leaderDefeated, badgeEarned, eliteIndex }
+  encounterContext: null, // { kind:'dungeon-trainer'|'gym-trainer'|'gym-leader'|'elite', regionId, trainerIndex, pokemonIndex, awaitingCoinFlip }
+  history: [],
+  cardView: 'art' // 'art' | 'details'
 };
 
 const els = {
@@ -219,6 +242,34 @@ const els = {
 function currentRegion() { return REGIONS[state.regionIndex]; }
 function activePlayer() { return state.players[state.activePlayer]; }
 function getLocation(locId) { return currentRegion().locations.find(l=>l.id===locId) || null; }
+
+function gymProgress(regionId) {
+  const id = String(regionId);
+  if (!state.gymProgress[id]) {
+    state.gymProgress[id] = { dungeonTrainersDefeated: 0, gymTrainersDefeated: 0, leaderDefeated: false, badgeEarned: false, eliteIndex: 0 };
+  }
+  return state.gymProgress[id];
+}
+function deckThresholdForRegion(region) {
+  // RULES-DRAFT/FRAMEWORK: R1=20, R2=25, R3=30, R4+=40 every gym after.
+  if (region.id === 1) return 20;
+  if (region.id === 2) return 25;
+  if (region.id === 3) return 30;
+  return 40;
+}
+function playerDeckCardCountForThreshold(p) {
+  // "reach a deck card count threshold by leveling up your pokemon properly"
+  // Interpreted as Pokemon cards owned (including variants). Shown transparently in UI.
+  return ownedPokemonCardsCount(p);
+}
+function canChallengeGymLeader(region, p) {
+  const gp = gymProgress(region.id);
+  const threshold = deckThresholdForRegion(region);
+  const count = playerDeckCardCountForThreshold(p);
+  return gp.dungeonTrainersDefeated >= 3 && gp.gymTrainersDefeated >= 3 && count >= threshold;
+}
+function regionBadgeEarned(regionId) { return !!gymProgress(regionId).badgeEarned; }
+
 function makeEnergyCard(type) {
   return {
     uid: uid(),
@@ -281,13 +332,13 @@ function typeColor(t) {
 }
 
 function cardMetaLine(card) {
-  if (card.kind === 'energy') return `Energy · ${card.type}`;
+  if (card.kind === 'energy') return `Energy Â· ${card.type}`;
   const bits = [];
   if (card.stage) bits.push(card.stage);
   if (card.hp) bits.push(`HP ${card.hp}`);
   if (card.types && card.types.length) bits.push(card.types.join('/'));
   if (card.retreat != null) bits.push(`Retreat ${card.retreat}`);
-  return bits.join(' · ');
+  return bits.join(' Â· ');
 }
 
 function log(msg) {
@@ -357,7 +408,9 @@ function createPlayer(index) {
     potions: 1, // "1 potion per 3 Pokemon you control" - refreshed at center; start reasonable
     badges: [],
     knockedOut: false,
-    koIds: [] // identities of Pokemon that have been KO'd (for neutral-energy rule)
+    koIds: [], // identities of Pokemon that have been KO'd (for neutral-energy rule)
+    energyAttachedThisTurn: false,
+    turnNumber: 1
   };
 }
 
@@ -403,17 +456,26 @@ function totalDeckCount(p) {
   const inPlay = (p.active ? countCardStack(p.active) : 0) + p.bench.reduce((s,c)=>s+countCardStack(c),0);
   return p.deck.length + p.hand.length + p.discard.length + inPlay;
 }
+// Roster identity rule (Damon rulings, see FRAMEWORK.md / RULES-DRAFT.md):
+// - Damon ruling: max 1 per species to avoid confusion of having multiple of a pokemon in a deck.
+// - We follow FRAMEWORK (explicit ruling) and keep this constant easy to change after Damon confirms.
+const ROSTER_MAX_PER_SPECIES = 1; // Damon ruling: max 1 per species to avoid confusion
+
 function pokemonIdentity(card) {
   // Prefer dexId (species identity) when available; fallback to normalized name.
+  // Identity: max 1 per species (dexId).
   if (!card) return '';
   if (card.dexId) return 'dex:' + card.dexId;
   return 'name:' + String(card.name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 }
-function playerHasPokemon(p, card) {
+function countPokemonIdentityInPlay(p, card) {
   const id = pokemonIdentity(card);
-  if (!id) return false;
+  if (!id) return 0;
   const all = [p.active, ...p.bench].filter(Boolean);
-  return all.some(c => pokemonIdentity(c) === id);
+  return all.filter(c => pokemonIdentity(c) === id).length;
+}
+function playerHasPokemon(p, card) {
+  return countPokemonIdentityInPlay(p, card) >= ROSTER_MAX_PER_SPECIES;
 }
 function playerHadKOdPokemon(p, card) {
   const id = pokemonIdentity(card);
@@ -461,23 +523,57 @@ function removeFromHand(p, uidVal) {
   return p.hand.splice(i,1)[0];
 }
 
-function discardAsNeutralEnergy(p, cardUid) {
-  const card = removeFromHand(p, cardUid);
+async function attachNeutralEnergyFromHand(p, cardUid) {
+  const card = p.hand.find(c=>c.uid===cardUid);
   if (!card) return;
-  const tokens = Math.max(0, Number(card.retreat || 0));
-  p.actionTokens += tokens;
-  p.discard.push(card);
-  log(`${p.name} used ${card.name} as neutral energy for +${tokens} action token(s) (retreat cost).`);
-  renderPlayer();
+  if (card.kind !== 'pokemon') { log('Only a KO\'d-variant Pokemon card can be used as neutral energy.'); return; }
+  const targets = [];
+  if (p.active) targets.push({label: p.active.name + ' (active)', uid: p.active.uid, card: p.active});
+  p.bench.forEach((b,i)=>targets.push({label: b.name + ' (bench '+(i+1)+')', uid: b.uid, card: b}));
+  if (targets.length === 0) { log('No Pokemon in play to attach neutral energy to.'); return; }
+  const available = targets.filter(t => !t.card.neutralEnergyAttachedThisTurn);
+  if (available.length === 0) { log('All in-play Pokemon already received neutral energy this turn (max 1 per turn per pokemon).'); showToast('Neutral energy limit reached'); return; }
+  let targetUid = available[0].uid;
+  if (available.length > 1) {
+    const choice = await showChoiceModal({
+      eyebrow: 'Neutral energy',
+      title: 'Attach neutral energy',
+      text: '<p>Apply <strong>' + escapeHtml(card.name) + '</strong> as neutral energy to which Pokemon? (Max 1 per turn per pokemon.)</p>',
+      options: available.map((t,i)=>({ label: t.label, description: 'Receives +1 neutral energy (Colorless).', value: t.uid, primary: i===0 }))
+    });
+    if (!choice) return;
+    targetUid = choice;
+  } else {
+    const ok = await showConfirmModal('Attach neutral energy?', 'Apply ' + card.name + ' as neutral energy to ' + available[0].label + '? (Max 1 per turn per pokemon.)', 'Attach', 'Cancel');
+    if (!ok) return;
+  }
+  const removed = removeFromHand(p, cardUid);
+  if (!removed) return;
+  const target = getPokemonInPlay(p, targetUid);
+  if (!target) { p.hand.push(removed); renderPlayer(); return; }
+  target.attachedEnergy = target.attachedEnergy || [];
+  target.attachedEnergy.push({ uid: uid(), kind:'energy', name:'Neutral Energy ('+removed.name+')', type:'Colorless', image:null, isNeutral:true, sourceCardUid: removed.uid });
+  target.neutralEnergyAttachedThisTurn = true;
+  // The source card is consumed as energy (goes to discard as the used card record)
+  removed.isNeutralEnergyUsed = true;
+  p.discard.push(removed);
+  log(`${p.name} applied ${removed.name} as neutral energy to ${target.name} (+1 Colorless energy, max 1/turn per pokemon).`);
+  renderPlayer(); autoSave();
 }
 
 function discardFromHandForTokens(p, cardUid) {
+  if (state.currentWild || state.encounterContext) {
+    showToast('Action tokens are outside combat only');
+    log('Action token system applies outside of combat only. In combat, use Energy for attach/catch/retreat as normal TCG.');
+    renderPlayer();
+    return;
+  }
   const card = removeFromHand(p, cardUid);
   if (!card) return;
   if (card.kind === 'energy') {
     p.actionTokens += 1;
     p.discard.push(card);
-    log(`${p.name} discarded ${card.name} for +1 action token.`);
+    log(`${p.name} discarded ${card.name} for +1 action token (outside combat).`);
   } else if (card.kind === 'pokemon') {
     const tokens = Math.max(0, Number(card.retreat || 0));
     p.actionTokens += tokens;
@@ -498,21 +594,32 @@ function spendActionToken(p) {
   renderPlayer();
 }
 
+function visitTownCenter(p, loc) {
+  // Damon ruling: potions are only filled at town centers (not Pokemon Centers).
+  // Heroic action at town center buys a Great Ball (1 at a time).
+  refreshPotions(p);
+  const hadBall = (p.greatBalls || 0) > 0;
+  if (!hadBall) {
+    p.greatBalls = 1;
+  }
+  log(`${p.name} used Heroic Action at ${loc.name}: potions refilled to ${p.potions}. ${hadBall ? 'Great Ball already held (max 1 at a time).' : 'Bought 1 Great Ball (can spend for 1 extra coin flip on a failed catch).'}`);
+  showToast(hadBall ? 'Potions refilled (Great Ball already held)' : 'Potions refilled + Great Ball bought');
+  renderPlayer(); autoSave();
+}
+
 function pokemonCenter(p) {
-  // Return full discard pile to deck. Refresh potions.
+  // Return full discard pile to deck. Potions are refilled at Town Centers (Damon ruling), not Pokemon Centers.
   const returned = p.discard.splice(0, p.discard.length);
   // unlock locked-by-action pokemon cards
   returned.forEach(c => { if (c.lockedByAction) c.lockedByAction = false; if (c.isKO) { /* KO cards remain KO state; rules say center returns discard to deck; KO handling is separate */ } });
   p.deck.push(...returned);
   p.deck = shuffle(p.deck);
-  refreshPotions(p);
-  // "wake up back at Pokemon Center" when all KO'd - also heal active/bench damage? rules say "returns full discard pile to deck" (literal). 
-  // We'll also clear KO flags on pokemon in play as a practical digital convenience and log it clearly.
+  // "wake up back at Pokemon Center" when all KO'd - also clear damage on in-play pokemon as practical convenience.
   const woke = p.knockedOut;
   if (p.active) { p.active.damage = 0; p.active.isKO = false; }
   p.bench.forEach(c => { c.damage = 0; c.isKO = false; });
   p.knockedOut = false;
-  log(`${p.name} used Pokemon Center: returned ${returned.length} discard card(s) to deck (shuffled), refreshed potions to ${p.potions}. ${woke ? 'Woke up from KO (damage cleared for playtest).' : ''}`);
+  log(`${p.name} used Pokemon Center: returned ${returned.length} discard card(s) to deck (shuffled). ${woke ? 'Woke up from KO.' : ''} Potions are filled at Town Centers (not here).`);
   renderPlayer();
 }
 
@@ -555,15 +662,15 @@ function usePotion(p) {
   returned.forEach(c => { if (c.lockedByAction) c.lockedByAction = false; });
   p.deck.push(...returned);
   p.deck = shuffle(p.deck);
-  log(`${p.name} used Potion: returned ${returned.length} card(s) from discard to deck (shuffled). Potions left: ${p.potions}. (KO'd Pokemon cannot return to fight; their cards may be used as neutral energy for retreat cost.)`);
+  log(`${p.name} used Potion: returned ${returned.length} card(s) from discard to deck (shuffled). Potions left: ${p.potions}. (KO'd Pokemon cannot return to fight; KO'd-variant cards may be applied as neutral energy to Pokemon, max 1/turn per Pokemon.)`);
   renderPlayer();
 }
 function setActiveFromHand(p, cardUid) {
   const card = removeFromHand(p, cardUid);
   if (!card) return;
   if (card.kind !== 'pokemon') { p.hand.push(card); log('Only Pokemon can be set active.'); renderPlayer(); return; }
-  if (playerHasPokemon(p, card)) { p.hand.push(card); log(`Roster rule: you can only have 2 of each species/dex line (${card.name} already at limit).`); renderPlayer(); return; }
-  if (playerHadKOdPokemon(p, card)) { p.hand.push(card); log(`${card.name} matches a KO'd Pokemon. Per rule, its variant can only be used for neutral energy (retreat-cost tokens), not added to roster.`); renderPlayer(); return; }
+  if (playerHasPokemon(p, card)) { p.hand.push(card); log(`Roster rule: max 1 per species (${card.name} already in roster).`); renderPlayer(); return; }
+  if (playerHadKOdPokemon(p, card)) { p.hand.push(card); log(`${card.name} matches a KO'd Pokemon. Per rule, its variant can only be applied as neutral energy to a Pokemon (max 1/turn per Pokemon), not added to roster.`); renderPlayer(); return; }
   if (p.active) {
     // move current active to bench if space
     if (p.bench.length < 5) { p.bench.push(p.active); }
@@ -579,8 +686,8 @@ function benchFromHand(p, cardUid) {
   if (!card) return;
   if (card.kind !== 'pokemon') { p.hand.push(card); log('Only Pokemon can be benched.'); renderPlayer(); return; }
   if (playerPokemonCount(p) >= 6) { p.hand.push(card); log('Roster limit is 6 Pokemon.'); renderPlayer(); return; }
-  if (playerHasPokemon(p, card)) { p.hand.push(card); log(`Roster rule: you can only have 1 of each Pokemon (${card.name} already in your list).`); renderPlayer(); return; }
-  if (playerHadKOdPokemon(p, card)) { p.hand.push(card); log(`${card.name} matches a KO'd Pokemon. Per rule, its variant can only be used for neutral energy (retreat-cost tokens), not added to roster.`); renderPlayer(); return; }
+  if (playerHasPokemon(p, card)) { p.hand.push(card); log(`Roster rule: max 1 per species (${card.name} already in roster).`); renderPlayer(); return; }
+  if (playerHadKOdPokemon(p, card)) { p.hand.push(card); log(`${card.name} matches a KO'd Pokemon. Per rule, its variant can only be applied as neutral energy to a Pokemon (max 1/turn per Pokemon), not added to roster.`); renderPlayer(); return; }
   p.bench.push(card);
   log(`${p.name} benched ${card.name}.`);
   renderPlayer();
@@ -590,12 +697,18 @@ function attachEnergyFromHand(p, cardUid, targetUid) {
   const card = removeFromHand(p, cardUid);
   if (!card) return;
   if (card.kind !== 'energy') { p.hand.push(card); log('Only Energy can be attached.'); renderPlayer(); return; }
+  if (p.energyAttachedThisTurn) {
+    p.hand.push(card);
+    log(`${p.name} already attached 1 Energy this turn (standard TCG). Use "End turn" to reset, or attach manually if your table rule differs.`);
+    renderPlayer(); return;
+  }
   const target = getPokemonInPlay(p, targetUid);
   if (!target) { p.hand.push(card); log('No target Pokemon found.'); renderPlayer(); return; }
   target.attachedEnergy = target.attachedEnergy || [];
   target.attachedEnergy.push(card);
-  log(`${p.name} attached ${card.name} to ${target.name}.`);
-  renderPlayer();
+  p.energyAttachedThisTurn = true;
+  log(`${p.name} attached ${card.name} to ${target.name}. (1 energy/turn used)`);
+  renderPlayer(); autoSave();
 }
 
 function getPokemonInPlay(p, uidVal) {
@@ -657,16 +770,39 @@ function koActive(p) {
   if (!p.active && p.bench.length === 0) {
     p.knockedOut = true;
     log(`${p.name} has no Pokemon left! KO — wake up at Pokemon Center (use Pokemon Center button).`);
+    showToast('KO! Go to Pokemon Center');
   } else {
-    log(`${p.name} must promote a bench Pokemon to active (click bench card).`);
+    log(`${p.name} must promote a bench Pokemon to active (click a bench card or use Switch bench).`);
+    showToast('Active KO — promote a bench Pokemon');
   }
 }
 
-function promoteFirstBench(p) {
-  if (p.active || p.bench.length===0) return;
-  p.active = p.bench.shift();
-  log(`${p.name} promoted ${p.active.name} to active.`);
-  renderPlayer();
+async function promoteFirstBench(p, opts={}) {
+  if (p.bench.length===0) { log('No bench Pokemon to switch to.'); showToast('No bench Pokemon'); return false; }
+  let chosen = p.bench[0];
+  if (p.bench.length > 1 && !opts.auto) {
+    const choice = await showChoiceModal({
+      eyebrow: 'Switch active',
+      title: 'Choose bench Pokemon',
+      text: `<p>Select which bench Pokemon becomes active${p.active ? ' (current active will go to bench)' : ''}.</p>`,
+      options: p.bench.map((c, i) => ({
+        label: c.name,
+        description: `HP ${Math.max(0, Number(c.hp||0)-Number(c.damage||0))}/${c.hp || '?'} · Energy ${(c.attachedEnergy||[]).length} · Retreat ${Number(c.retreat||0)}`,
+        value: c.uid,
+        primary: i === 0
+      }))
+    });
+    if (!choice) return false;
+    chosen = p.bench.find(c=>c.uid===choice) || p.bench[0];
+  }
+  const i = p.bench.findIndex(c=>c.uid===chosen.uid);
+  if (i < 0) return false;
+  const [card] = p.bench.splice(i,1);
+  if (p.active) p.bench.push(p.active);
+  p.active = card;
+  log(`${p.name} switched active to ${card.name}.`);
+  renderPlayer(); renderBattleActive(); autoSave();
+  return true;
 }
 
 function healActive(p, amount) {
@@ -683,18 +819,22 @@ function getVariantOptions(card) {
   return opts;
 }
 
-function chooseVariantAbility(card) {
+async function chooseVariantAbility(card) {
   const opts = getVariantOptions(card);
   if (opts.length === 0) return { kind:'None', label:'(no listed ability/attack)', detail:'' };
   if (opts.length === 1) return opts[0];
-  const lines = opts.map((o,i) => `${i+1}. [${o.kind}] ${o.label}${o.detail ? ' — ' + o.detail : ''}`).join('\n');
-  const answer = window.prompt(`Select ONE ability/attack to keep for this variant (others discarded).\n\n${lines}\n\nEnter number (1-${opts.length}):`, '1');
-  if (answer === null) return null; // cancelled
-  const idx = Math.max(1, Math.min(opts.length, parseInt(answer,10) || 1)) - 1;
+  const choice = await showChoiceModal({
+    eyebrow: 'Level up',
+    title: 'Pick 1 ability/attack to keep',
+    text: '<p><strong>' + escapeHtml(card.name) + '</strong> has multiple abilities/attacks. Rule: select <strong>one</strong> to keep; the others are discarded.</p>',
+    options: opts.map((o, i) => ({ label: '[' + o.kind + '] ' + o.label, description: o.detail || '', value: i, primary: i === 0 }))
+  });
+  if (choice === null || choice === undefined) return null; // cancelled
+  const idx = Math.max(0, Math.min(opts.length - 1, Number(choice)));
   return opts[idx];
 }
 
-function addVariantToActive(p, variantCard) {
+async function addVariantToActive(p, variantCard) {
   // Level up: gain an extra ability card (same-species variant). Max 3 variants. Main = highest HP.
   if (!p.active) { log('No active Pokemon to level up.'); return; }
   p.active.levelUps = p.active.levelUps || [];
@@ -703,11 +843,12 @@ function addVariantToActive(p, variantCard) {
   const activeId = pokemonIdentity(p.active);
   const varId = pokemonIdentity(variantCard);
   if (activeId && varId && activeId !== varId) {
-    log(`Warning: "${variantCard.name}" is not the same Pokemon as "${p.active.name}" (rule: same-species variant / 1 of each Pokemon). Added anyway only if you confirm this is intended — adjust manually.`);
+    log(`Warning: "${variantCard.name}" may not be the same species/dex line as "${p.active.name}". Rule uses same-species variant; confirm identity with Damon if unclear.`);
   }
   // Ability selection rule: if more than one ability/attack, select one to keep; others discarded.
-  const selected = chooseVariantAbility(variantCard);
+  const selected = await chooseVariantAbility(variantCard);
   if (selected === null) { log('Variant add cancelled.'); return; }
+
   variantCard.selectedAbility = selected;
 
   p.active.levelUps.push(variantCard);
@@ -729,7 +870,7 @@ function addVariantToActive(p, variantCard) {
   } else {
     log(`${p.name} leveled up ${p.active.name} with variant ${variantCard.name} (kept: [${selected.kind}] ${selected.label}) (${p.active.levelUps.length}/3).`);
   }
-  renderPlayer();
+  renderPlayer(); autoSave();
 }
 
 function evolveActive(p, evolvedCard) {
@@ -746,8 +887,8 @@ function evolveActive(p, evolvedCard) {
   p.discard.push(p.active);
   (p.active.levelUps||[]).forEach(v=>p.discard.push(v));
   p.active = evolvedCard;
-  log(`${p.name} evolved ${oldName} into ${evolvedCard.name}. Level-ups reset to 1 card (evolution cost). Attached energy carried over.`);
-  renderPlayer();
+  log(`${p.name} evolved ${oldName} into ${evolvedCard.name}. Level-ups reset to 1 card (meta evolution cost). Attached energy carried over.`);
+  renderPlayer(); autoSave();
 }
 function getPool(locId) {
   if (!state.locationPools[locId]) state.locationPools[locId] = [];
@@ -784,7 +925,10 @@ function wildDamage(amount) {
   w.damage = clamp((w.damage||0) + amount, 0, 9999);
   log(`Wild ${w.name} took ${amount} damage (${w.damage}/${w.hp}).`);
   if (Number(w.hp) > 0 && w.damage >= Number(w.hp)) {
-    log(`Wild ${w.name} is at 0 HP / KO.`);
+    log(`Wild ${w.name} is at 0 HP / KO. Auto-resolving win (fight over: survivors returned to deck after encounter; discards stay until Pokemon Center).`);
+    renderWild();
+    void wildDefeatedByActive();
+    return;
   }
   renderWild();
 }
@@ -807,12 +951,185 @@ function wildEscapes() {
   renderPool(); renderWild();
 }
 
-function catchAttempt() {
+function endTurn() {
+  const p = activePlayer();
+  pushHistory('end turn');
+  p.energyAttachedThisTurn = false;
+  if (p.active) p.active.neutralEnergyAttachedThisTurn = false;
+  (p.bench||[]).forEach(c => { c.neutralEnergyAttachedThisTurn = false; });
+  p.turnNumber = (p.turnNumber || 1) + 1;
+  // Draw to 5 at turn start rule is handled by Draw button; we just reset per-turn flags here.
+  log(`${p.name} ended turn. Turn ${p.turnNumber} ready. (Draw to 5 each turn per rules.)`);
+  renderPlayer(); autoSave();
+}
+
+async function retreatActive() {
+  const p = activePlayer();
+  if (!p.active) { log('No active Pokemon to retreat.'); return; }
+  if (p.bench.length === 0) { log('No bench Pokemon to switch into.'); showToast('No bench Pokemon'); return; }
+  const cost = Number(p.active.retreat || 0);
+  const attached = p.active.attachedEnergy || [];
+  if (attached.length < cost) { log(`Cannot retreat ${p.active.name}: needs ${cost} attached energy to discard (has ${attached.length}).`); showToast(`Retreat needs ${cost} energy`); return; }
+  // Choose bench first (so cancel doesn't cost energy)
+  let target = p.bench[0];
+  if (p.bench.length > 1) {
+    const choice = await showChoiceModal({
+      eyebrow: 'Retreat',
+      title: `Retreat ${p.active.name}?`,
+      text: `<p>Retreat cost: <strong>${cost}</strong> attached energy will be discarded (standard TCG retreat). Choose the bench Pokemon to switch in.</p>`,
+      options: p.bench.map((c, i) => ({
+        label: c.name,
+        description: `HP ${Math.max(0, Number(c.hp||0)-Number(c.damage||0))}/${c.hp || '?'} · Energy ${(c.attachedEnergy||[]).length}`,
+        value: c.uid,
+        primary: i === 0
+      }))
+    });
+    if (!choice) return;
+    target = p.bench.find(c=>c.uid===choice) || p.bench[0];
+  } else {
+    const ok = await showConfirmModal('Retreat?', `Discard ${cost} attached energy from ${p.active.name} to retreat and switch to ${target.name}?`, 'Retreat', 'Cancel');
+    if (!ok) return;
+  }
+  pushHistory('retreat');
+  for (let i=0;i<cost;i++) {
+    const e = attached.pop();
+    if (e) p.discard.push(e);
+  }
+  const idx = p.bench.findIndex(c=>c.uid===target.uid);
+  const [card] = p.bench.splice(idx>=0?idx:0, 1);
+  p.bench.push(p.active);
+  p.active = card;
+  log(`Retreated ${p.bench[p.bench.length-1].name}: discarded ${cost} energy and switched to ${card.name}.`);
+  renderPlayer(); renderBattleActive(); renderWild(); autoSave();
+}
+
+function canPayEnergyCost(attachedEnergy, cost) {
+  const attached = (attachedEnergy || []).map(e => e.type || 'Colorless');
+  const required = [...(cost || [])];
+  if (required.length === 0) return { ok: true, reason: '' };
+  if (attached.length < required.length) return { ok: false, reason: `Needs ${required.length} energy, has ${attached.length}.` };
+  // Basic matcher: satisfy specific types first, then Colorless.
+  const pool = [...attached];
+  const specific = required.filter(t => t && t !== 'Colorless');
+  const colorless = required.filter(t => !t || t === 'Colorless');
+  for (const need of specific) {
+    const i = pool.indexOf(need);
+    if (i >= 0) { pool.splice(i, 1); continue; }
+    // no exact typed match
+    return { ok: false, reason: `Missing ${need} energy for attack cost.` };
+  }
+  // colorless can be paid by any remaining
+  if (pool.length < colorless.length) return { ok: false, reason: `Needs ${required.length} energy, has ${attached.length}.` };
+  return { ok: true, reason: '' };
+}
+
+function parseAttackDamage(raw) {
+  if (raw == null) return { amount: 0, note: 'no damage' };
+  const s = String(raw).trim();
+  if (!s) return { amount: 0, note: 'no damage' };
+  const m = s.match(/^(\d+)/);
+  if (!m) return { amount: 0, note: `non-numeric damage "${s}" (apply manually)` };
+  const amount = Number(m[1]);
+  const suffix = s.slice(m[1].length);
+  const note = suffix ? `base ${amount}${suffix} (suffix not auto-calculated)` : '';
+  return { amount, note };
+}
+
+function activeAttack(atkIndex) {
+  const p = activePlayer();
+  if (!p || !p.active) { log('No active Pokemon.'); showToast('No active Pokemon'); return; }
+  if (!state.currentWild) { log('No wild opponent. Start an encounter first.'); showToast('No opponent'); return; }
+  const atk = (p.active.attacks || [])[atkIndex];
+  if (!atk) { log('Attack not found.'); return; }
+  const cost = atk.cost || [];
+  const costCheck = canPayEnergyCost(p.active.attachedEnergy || [], cost);
+  if (!costCheck.ok) {
+    log(`Cannot use ${atk.name || 'attack'}: ${costCheck.reason}`);
+    showToast('Not enough energy');
+    return;
+  }
+  const parsed = parseAttackDamage(atk.damage);
+  const w = state.currentWild.card;
+  let dmg = parsed.amount;
+
+  // Transparent weakness/resistance application using card data when present.
+  let modNote = '';
+  if (dmg > 0 && Array.isArray(w.weaknesses)) {
+    const weak = w.weaknesses.find(wk => wk && p.active.types && p.active.types.includes(wk.type));
+    if (weak && weak.value) {
+      if (String(weak.value).startsWith('x')) {
+        const mult = Number(String(weak.value).slice(1)) || 2;
+        dmg = dmg * mult;
+        modNote += ` Weakness x${mult}.`;
+      } else if (String(weak.value).startsWith('+')) {
+        const add = Number(String(weak.value).slice(1)) || 0;
+        dmg = dmg + add;
+        modNote += ` Weakness +${add}.`;
+      }
+    }
+  }
+  if (dmg > 0 && Array.isArray(w.resistances)) {
+    const res = w.resistances.find(rs => rs && p.active.types && p.active.types.includes(rs.type));
+    if (res && res.value) {
+      const val = String(res.value);
+      const n = Number(val.replace(/[^0-9-]/g, ''));
+      if (!Number.isNaN(n) && n !== 0) {
+        dmg = Math.max(0, dmg + n); // resistance values are usually negative like "-30"
+        modNote += ` Resistance ${val}.`;
+      }
+    }
+  }
+
+  pushHistory('attack');
+  if (dmg > 0) {
+    w.damage = clamp((w.damage || 0) + dmg, 0, 9999);
+    log(`${p.active.name} used ${atk.name || 'attack'} for ${dmg} damage.${modNote}${parsed.note ? ' ('+parsed.note+')' : ''}`);
+  } else {
+    log(`${p.active.name} used ${atk.name || 'attack'}. ${parsed.note || 'No numeric damage to auto-apply; resolve effect manually.'}${modNote}`);
+  }
+
+  const hp = Number(w.hp || 0);
+  if (hp > 0 && (w.damage || 0) >= hp) {
+    log(`${w.name} is Knocked Out! Auto-resolving win (fight over: survivors will be returned to deck after encounter; discards stay until Pokemon Center).`);
+    renderWild(); renderPlayer();
+    // Auto-claim win (scripted flow handles continuations).
+    void wildDefeatedByActive();
+  } else {
+    renderWild(); renderPlayer();
+    autoSave();
+  }
+}
+
+function wildAutoAttack() {
+  if (!state.currentWild) { log('No wild Pokemon.'); return; }
+  const p = activePlayer();
+  if (!p.active) { log('No active Pokemon to be attacked.'); return; }
+  const w = state.currentWild.card;
+  const atk = (w.attacks || []).find(a => Number(a.damage) > 0) || (w.attacks || [])[0];
+  if (!atk) { log(`${w.name} has no attack data to auto-resolve. Resolve manually.`); return; }
+  const dmg = Number(atk.damage || 0);
+  if (dmg > 0) {
+    p.active.damage = clamp((p.active.damage||0) + dmg, 0, 9999);
+    log(`Wild ${w.name} used ${atk.name || 'attack'} for ${dmg} damage to ${p.active.name}.`);
+    const hp = Number(p.active.hp||0);
+    if (hp > 0 && p.active.damage >= hp) {
+      p.active.isKO = true;
+      log(`${p.active.name} is Knocked Out!`);
+      koActive(p);
+    }
+  } else {
+    log(`Wild ${w.name} used ${atk.name || 'attack'} (no numeric damage to auto-apply). Resolve effect manually.`);
+  }
+  renderPlayer(); renderWild(); autoSave();
+}
+
+async function catchAttempt() {
   const p = activePlayer();
   if (!state.currentWild) { log('No wild Pokemon to catch.'); return; }
   // must discard 1 energy from hand
   const energyIdx = p.hand.findIndex(c => c.kind === 'energy');
   if (energyIdx < 0) { log(`${p.name} needs an Energy card in hand to attempt a catch (discard 1 Energy).`); showToast('Need Energy in hand'); return; }
+  pushHistory('catch attempt');
   const energy = p.hand.splice(energyIdx, 1)[0];
   p.discard.push(energy);
   log(`${p.name} discarded ${energy.name} for a catch attempt.`);
@@ -827,40 +1144,57 @@ function catchAttempt() {
   let success = r1 === 'heads';
   if (!success && belowHalf) {
     const r2 = flip();
-    log(`Target below half HP (${w.damage}/${w.hp}) — reroll allowed. Second flip: ${r2.toUpperCase()}.`);
+    log(`Target below half HP (${w.damage}/${w.hp}) - reroll allowed. Second flip: ${r2.toUpperCase()}.`);
     success = r2 === 'heads';
+  }
+  if (!success && (p.greatBalls || 0) > 0) {
+    const useBall = await showConfirmModal('Use Great Ball?', 'Catch failed. Spend 1 Great Ball for one additional coin flip?', 'Use Great Ball', 'No');
+    if (useBall) {
+      p.greatBalls = Math.max(0, (p.greatBalls || 0) - 1);
+      const r3 = flip();
+      log(`Great Ball used! Extra coin flip: ${r3.toUpperCase()}. (Great Balls left: ${p.greatBalls})`);
+      success = r3 === 'heads';
+    }
   }
 
   if (success) {
     const caught = state.currentWild.card;
     caught.damage = 0;
     state.currentWild = null;
-    const choice = window.confirm(`Caught ${caught.name}!\n\nOK = Add to Party/Roster\nCancel = Send to PC (deck/bulk)`);
-    if (!choice) {
+    const choice = await showChoiceModal({
+      eyebrow: 'Caught!',
+      title: 'Caught ' + caught.name + '!',
+      text: '<p>Choose where to put <strong>' + escapeHtml(caught.name) + '</strong>.</p><p class="muted">Rule: caught Pokemon may be added to roster (if legal) or sent to PC (deck/bulk).</p>',
+      options: [
+        { label: 'Add to Party', description: 'Add to active/bench if roster rules allow.', value: 'party', primary: true },
+        { label: 'Send to PC', description: 'Store in deck/bulk for later.', value: 'pc' }
+      ]
+    });
+    if (choice !== 'party') {
       p.deck.push(caught);
       p.deck = shuffle(p.deck);
-      log(`Caught ${caught.name} and sent to PC (deck/bulk).`);
-      showToast(`Caught ${caught.name} → PC`);
+      log('Caught ' + caught.name + ' and sent to PC (deck/bulk).');
+      showToast('Caught ' + caught.name + ' -> PC');
     } else if (playerHasPokemon(p, caught) || playerHadKOdPokemon(p, caught)) {
       p.hand.push(caught);
-      log(`Caught ${caught.name}, but species line is at limit / KO'd rule applies. Placed in hand.`);
-      showToast(`Caught ${caught.name} (hand)`);
+      log('Caught ' + caught.name + ", but that species is already in your roster (max 1 per species) or KO'd-variant rule applies. Placed in hand (can be used as neutral energy if KO'd rule applies).");
+      showToast('Caught ' + caught.name + ' (hand)');
     } else if (!p.active) {
       p.active = caught;
-      log(`Caught ${caught.name}! Added to party as active.`);
-      showToast(`Caught ${caught.name}!`);
+      log('Caught ' + caught.name + '! Added to party as active.');
+      showToast('Caught ' + caught.name + '!');
     } else if (playerPokemonCount(p) < 6) {
       p.bench.push(caught);
-      log(`Caught ${caught.name}! Added to party bench.`);
-      showToast(`Caught ${caught.name}!`);
+      log('Caught ' + caught.name + '! Added to party bench.');
+      showToast('Caught ' + caught.name + '!');
     } else {
       p.deck.push(caught);
-      log(`Caught ${caught.name}! Party full, sent to deck/PC.`);
-      showToast(`Party full → PC`);
+      log('Caught ' + caught.name + '! Party full, sent to deck/PC.');
+      showToast('Party full -> PC');
     }
     const bo=document.getElementById('battle-overlay'); if(bo) bo.classList.add('hidden');
   } else {
-    log(`Catch failed. ${w.name} escaped!`);
+    log('Catch failed. ' + w.name + ' escaped!');
     showToast('It broke free!');
     const {card, locId} = state.currentWild;
     card.damage = 0;
@@ -868,22 +1202,20 @@ function catchAttempt() {
     state.locationPools[locId] = shuffle(getPool(locId));
     state.currentWild = null;
   }
-  renderPlayer(); renderPool(); renderWild();
+  renderPlayer(); renderPool(); renderWild(); renderGymProgress(); autoSave();
 }
 
-function wildDefeatedByActive() {
+async function wildDefeatedByActive() {
   // "When a pokemon defeats a wild pokemon or a trainer's pokemon it gains an extra ability card."
   const p = activePlayer();
   if (!state.currentWild) { log('No wild Pokemon.'); return; }
   if (!p.active) { log('No active Pokemon to receive level up.'); return; }
+  pushHistory('defeat wild');
   const w = state.currentWild.card;
+  const defeatedName = w.name;
+  const defeatedCtxLoc = state.currentWild.locId;
   log(`Wild ${w.name} defeated by ${p.active.name}!`);
-  // Level up prompt: search/add a same-species variant manually. We open search prefilled.
-  els.searchName.value = p.active.name.split(' ')[0]; // prefill species name
-  els.searchStage.value = '';
-  els.searchType.value = '';
-  els.searchHpMax.value = '';
-  log(`Level up: choose another same-species variant for ${p.active.name} (search prefilled). Max 3 variants. Main = highest HP.`);
+
   // remove wild (defeated, not caught) - rule: "Defeated and not caught Pokemon are shuffled back into the pool"
   const {card, locId} = state.currentWild;
   card.damage = 0;
@@ -892,16 +1224,46 @@ function wildDefeatedByActive() {
   state.currentWild = null;
   renderPool(); renderWild();
   renderPlayer();
-  const bo=document.getElementById('battle-overlay'); if(bo) bo.classList.add('hidden');
-  showToast('Victory! Choose a variant to level up.');
-  // scroll to search
-  document.getElementById('searchName').focus();
+
+  // Scripted encounter flow (dungeon/gym/elite) may continue the encounter.
+  const flow = await handleWildDefeatedFlow();
+
+  // Level-up offer (documented rule). Use in-UI modal.
+  const levelChoice = await showChoiceModal({
+    eyebrow: 'Victory',
+    title: 'Level up?',
+    text: '<p><strong>' + escapeHtml(p.active.name) + '</strong> defeated <strong>' + escapeHtml(defeatedName) + '</strong>.</p><p class="muted">Rule: when a Pokemon defeats a wild/trainer Pokemon, it gains an extra ability card (same-species variant, max 3). If the variant has more than one ability, select one to keep.</p>',
+    options: [
+      { label: 'Choose level-up variant now', description: 'Opens card search prefilled to your Pokemon name. Pick a same-species variant and use "Add as variant to active".', value: 'level', primary: true },
+      { label: 'Skip for now', description: 'You can level up later from Party/Card search (manual).', value: 'skip' }
+    ]
+  });
+  if (levelChoice === 'level') {
+    els.searchName.value = p.active.name.split(' ')[0];
+    els.searchStage.value = '';
+    els.searchType.value = '';
+    els.searchHpMax.value = '';
+    openPartyDrawer();
+    const s = document.getElementById('searchName'); if (s) { s.focus(); s.scrollIntoView({behavior:'smooth', block:'center'}); }
+    showToast('Search a same-species variant, then "Add as variant to active".');
+  }
+
+  // End battle overlay if no follow-up wild was revealed
+  if (!state.currentWild) {
+    const bo=document.getElementById('battle-overlay'); if(bo) bo.classList.add('hidden');
+    // Fight is over: survivors return to deck (Damon ruling). Damage doesn't persist between combats.
+    endBattleReturnSurvivors(p);
+    log('Fight over: surviving Pokemon returned to deck. Discards stay discarded until Pokemon Center.');
+  } else {
+    const bo=document.getElementById('battle-overlay'); if(bo) bo.classList.remove('hidden');
+  }
+  renderPlayer(); renderGymProgress(); autoSave();
 }
 async function seedLocationPool(locId) {
   const region = currentRegion();
   const loc = getLocation(locId);
   if (!loc) return;
-  if (!hasSeedPool(loc) || loc.type === 'elite4') { log('This location has no wild seed pool.'); return; }
+  if (!hasSeedPool(loc) && loc.type !== 'elite4') { log('This location has no wild seed pool.'); return; }
 
   const count = 6 * state.playerCount;
   const cap = region.cap >= 9999 ? undefined : region.cap;
@@ -912,51 +1274,100 @@ async function seedLocationPool(locId) {
   // Digital approximation: for wild/dungeons in region >= 4, mix Stage 1 + Basic (never Stage 2). Exact "which region's basics"
   // is a collection/seed choice; auto-seed approximates by stage/cap/type.
   const isGym = loc.type === 'gym';
-  const allowStage1InWild = !isGym && region.id >= 4;
+  const isElite = loc.type === 'elite4';
+  const allowStage1InWild = !isGym && !isElite && region.id >= 4;
   const stage = isGym ? 'Stage1' : 'Basic';
   const bias = (region.typeBias && region.typeBias[loc.type]) || [];
   const chosenType = bias.length ? pick(bias) : undefined;
 
   els.seedStatus.textContent = 'Seeding from TCGdex...';
   try {
-    const params = new URLSearchParams();
-    params.set('category', 'Pokemon');
-    params.set('stage', stage);
-    if (cap) params.set('hp:lte', String(cap));
-    if (chosenType) params.set('types', chosenType);
-    params.set('pagination:page', String(1 + Math.floor(Math.random() * 3))); // a bit of variety
-    params.set('pagination:itemsPerPage', '60');
-    params.set('sort:field', 'hp');
-    params.set('sort:order', 'asc');
-    let list = await fetchJson(`${API}/cards?${params.toString()}`);
-    // Evolution scaling mix: for wild/dungeon region 4+, also pull some Stage 1s (never Stage 2).
-    if (allowStage1InWild) {
-      try {
-        const pStage = new URLSearchParams(params);
-        pStage.set('stage', 'Stage1');
-        pStage.set('pagination:page', String(1 + Math.floor(Math.random() * 2)));
-        const stage1List = await fetchJson(`${API}/cards?${pStage.toString()}`);
+    let list = [];
+
+    // Boss/leader seeding (digital): prefer Kanto leader/Elite 4 species (factual lore), no invented mechanics.
+    if (isGym || isElite) {
+      let species = [];
+      if (isElite) {
+        const eliteMap = LEADER_SPECIES[6] || {};
+        // try to match by leader name
+        const name = (loc.leader || loc.name || '').toLowerCase();
+        if (name.includes('lorelei')) species = eliteMap[0] || [];
+        else if (name.includes('bruno')) species = eliteMap[1] || [];
+        else if (name.includes('agatha')) species = eliteMap[2] || [];
+        else if (name.includes('lance')) species = eliteMap[3] || [];
+        else if (name.includes('blue') || name.includes('champion')) species = eliteMap[4] || [];
+        else species = (LORE[6] && LORE[6].elite4) || [];
+      } else {
+        species = LEADER_SPECIES[region.id] || [];
+      }
+      // fetch a few species-specific cards
+      const wanted = shuffle(species).slice(0, Math.max(4, count));
+      for (const sname of wanted) {
+        try {
+          const params = new URLSearchParams();
+          params.set('category', 'Pokemon');
+          params.set('name', sname);
+          if (cap) params.set('hp:lte', String(cap));
+          params.set('pagination:page', '1');
+          params.set('pagination:itemsPerPage', '10');
+          const found = await fetchJson(`${API}/cards?${params.toString()}`);
+          if (found && found.length) list.push(...found.slice(0, 2));
+        } catch (e) { /* ignore */ }
+      }
+      // fallback to type/stage seeding if we got too few
+      if (list.length < count) {
+        const params = new URLSearchParams();
+        params.set('category', 'Pokemon');
+        if (!isElite) params.set('stage', 'Stage1');
+        if (cap) params.set('hp:lte', String(cap));
+        if (chosenType) params.set('types', chosenType);
+        params.set('pagination:page', '1');
+        params.set('pagination:itemsPerPage', '60');
+        try {
+          const extra = await fetchJson(`${API}/cards?${params.toString()}`);
+          if (extra) list.push(...extra);
+        } catch(e) {}
+      }
+    } else {
+      const params = new URLSearchParams();
+      params.set('category', 'Pokemon');
+      params.set('stage', stage);
+      if (cap) params.set('hp:lte', String(cap));
+      if (chosenType) params.set('types', chosenType);
+      params.set('pagination:page', String(1 + Math.floor(Math.random() * 3))); // a bit of variety
+      params.set('pagination:itemsPerPage', '60');
+      params.set('sort:field', 'hp');
+      params.set('sort:order', 'asc');
+      list = await fetchJson(`${API}/cards?${params.toString()}`);
+      // Evolution scaling mix: for wild/dungeon region 4+, also pull some Stage 1s (never Stage 2).
+      if (allowStage1InWild) {
+        try {
+          const pStage = new URLSearchParams(params);
+          pStage.set('stage', 'Stage1');
+          pStage.set('pagination:page', String(1 + Math.floor(Math.random() * 2)));
+          const stage1List = await fetchJson(`${API}/cards?${pStage.toString()}`);
+          const seen = new Set((list||[]).map(c=>c.id));
+          list = [...(list||[]), ...(stage1List||[]).filter(c=>!seen.has(c.id))];
+        } catch(e) { /* ignore mix failure */ }
+      }
+      // fallback: if too few, retry without type
+      if ((!list || list.length < count) && chosenType) {
+        const p2 = new URLSearchParams(params);
+        p2.delete('types');
+        p2.set('pagination:page', '1');
+        const list2 = await fetchJson(`${API}/cards?${p2.toString()}`);
         const seen = new Set((list||[]).map(c=>c.id));
-        list = [...(list||[]), ...(stage1List||[]).filter(c=>!seen.has(c.id))];
-      } catch(e) { /* ignore mix failure */ }
-    }
-    // fallback: if too few, retry without type
-    if ((!list || list.length < count) && chosenType) {
-      const p2 = new URLSearchParams(params);
-      p2.delete('types');
-      p2.set('pagination:page', '1');
-      const list2 = await fetchJson(`${API}/cards?${p2.toString()}`);
-      const seen = new Set((list||[]).map(c=>c.id));
-      list = [...(list||[]), ...(list2||[]).filter(c=>!seen.has(c.id))];
-    }
-    // fallback: if still empty, try without stage (but keep cap)
-    if (!list || list.length === 0) {
-      const p3 = new URLSearchParams();
-      p3.set('category','Pokemon');
-      if (cap) p3.set('hp:lte', String(cap));
-      p3.set('pagination:page','1');
-      p3.set('pagination:itemsPerPage','60');
-      list = await fetchJson(`${API}/cards?${p3.toString()}`);
+        list = [...(list||[]), ...(list2||[]).filter(c=>!seen.has(c.id))];
+      }
+      // fallback: if still empty, try without stage (but keep cap)
+      if (!list || list.length === 0) {
+        const p3 = new URLSearchParams();
+        p3.set('category','Pokemon');
+        if (cap) p3.set('hp:lte', String(cap));
+        p3.set('pagination:page','1');
+        p3.set('pagination:itemsPerPage','60');
+        list = await fetchJson(`${API}/cards?${p3.toString()}`);
+      }
     }
 
     const picked = shuffle(list || []).slice(0, count);
@@ -973,8 +1384,8 @@ async function seedLocationPool(locId) {
     }
     setPool(locId, detailed);
     state.seedCounts[locId] = detailed.length;
-    els.seedStatus.textContent = `Seeded ${detailed.length} cards (${stage}${chosenType ? ', '+chosenType : ''}${cap ? ', <= '+cap+' HP' : ''}).`;
-    log(`Seeded ${loc.name} with ${detailed.length} wild cards from TCGdex (${stage}${chosenType ? ', type '+chosenType : ''}${cap ? ', <= '+cap+' HP' : ''}).`);
+    els.seedStatus.textContent = `Seeded ${detailed.length} cards${chosenType ? ' ('+chosenType+')' : ''}${cap ? ' <= '+cap+' HP' : ''}.`;
+    log(`Seeded ${loc.name} with ${detailed.length} cards from TCGdex${isGym||isElite ? ' (Kanto leader/elite species bias)' : (chosenType ? ', type '+chosenType : '')}${cap ? ', <= '+cap+' HP' : ''}.`);
     renderModalIfLocation(locId);
   } catch (e) {
     console.error(e);
@@ -1058,7 +1469,7 @@ async function addVariantFromSearch(cardBrief) {
   if (!p.active) { log('No active Pokemon to level up.'); return; }
   try {
     const card = await ensureFullCard(cardBrief);
-    addVariantToActive(p, cloneInstance(card));
+    await addVariantToActive(p, cloneInstance(card));
   } catch(e) { log(`Failed: ${e.message}`); }
 }
 
@@ -1079,16 +1490,22 @@ function renderPlayer() {
   els.playerStatus.innerHTML = `
     <span class="status-pill"><strong>${escapeHtml(p.name)}</strong></span>
     <span class="status-pill">Action tokens: <strong>${p.actionTokens}</strong></span>
-    <span class="status-pill">Potions: <strong>${p.potions}</strong> <span class="muted">(max ${playerMaxPotions(p)} / refresh at Center)</span></span>
+    <span class="status-pill">Potions: <strong>${p.potions}</strong> <span class="muted">(max ${playerMaxPotions(p)} / refill at Town Center)</span></span>
+    <span class="status-pill">Great Ball: <strong>${p.greatBalls || 0}</strong> <span class="muted">(max 1, buy at Town Center)</span></span>
     <span class="status-pill">Pokemon in play: <strong>${playerPokemonCount(p)}</strong> / 6</span>
     <span class="status-pill">Pokemon cards owned: <strong>${pokeCards}</strong> <span class="muted">(gym threshold ${r.threshold})</span></span>
-    <span class="status-pill">Total cards owned: <strong>${totalOwned}</strong></span>
-    ${p.knockedOut ? '<span class="status-pill danger-pill">KO — go to Pokemon Center</span>' : ''}
-  `;
+    <span class="status-pill">Energy attach: <strong>${p.energyAttachedThisTurn ? 'used' : 'available'}</strong></span>
+    <span class="status-pill">Turn: <strong>${p.turnNumber || 1}</strong></span>
+    ${p.knockedOut ? '<span class="status-pill danger-pill">KO - go to Pokemon Center</span>' : ''}  `;
 
   // active
-  els.activeSlot.innerHTML = p.active ? renderPokemonCardLarge(p.active, true) : `<div class="empty-slot">No active Pokemon.<br><span class="muted small">Search a card and "Set as active", or set from hand.</span></div>`;
-  els.activeMeta.textContent = p.active ? `Damage: ${p.active.damage}/${p.active.hp} · Energy: ${(p.active.attachedEnergy||[]).length} · Variants: ${(p.active.levelUps||[]).length}/3` : '';
+  const koIds = p.koIds || [];
+  const koHandCards = koIds.length ? p.hand.filter(c => c.kind === 'pokemon' && koIds.includes(pokemonIdentity(c))) : [];
+  const koNote = (koIds.length && !p.active && p.bench.length===0)
+    ? `<div class="ko-recovery-note"><strong>No Pokemon left (KO).</strong> Go to Pokemon Center to recover. ${koHandCards.length ? `You have ${koHandCards.length} KO'd-variant card(s) in hand — per rule they can only be applied as neutral energy to a Pokemon (max 1/turn per Pokemon) until Pokemon Center/potion recovery.` : ''}</div>`
+    : (koIds.length && koHandCards.length ? `<div class="ko-recovery-note muted small">KO'd-variant rule: ${koHandCards.length} card(s) in hand match KO'd Pokemon and can only be applied as neutral energy (max 1/turn per Pokemon) until Pokemon Center recovery.</div>` : '');
+  els.activeSlot.innerHTML = (p.active ? renderPokemonCardLarge(p.active, true) : `<div class="empty-slot"><strong>No active Pokemon.</strong><br><span class="muted small">${p.bench.length ? 'Choose a bench Pokemon below to promote.' : 'Set one from hand/search, or go to Pokemon Center if knocked out.'}</span></div>`) + koNote;
+  els.activeMeta.textContent = p.active ? `Damage: ${p.active.damage}/${p.active.hp} · Energy: ${(p.active.attachedEnergy||[]).length} · Variants: ${(p.active.levelUps||[]).length}/3` : (p.knockedOut ? 'Knocked out — use Pokemon Center' : '');
 
   // bench
   els.benchSlots.innerHTML = '';
@@ -1126,6 +1543,7 @@ function renderPlayer() {
   renderLocationSummary();
   updateTokenUI();
   renderBattleActive();
+  const cv=document.getElementById('toggleCardViewBtn'); if(cv) cv.textContent='Card view: ' + (state.cardView==='details'?'Details':'Art');
 }
 
 function renderPokemonCardLarge(card, isActive) {
@@ -1135,13 +1553,27 @@ function renderPokemonCardLarge(card, isActive) {
   const pct = hp > 0 ? (remaining / hp) * 100 : 0;
   const energy = (card.attachedEnergy||[]).map(e=>`<span class="energy-dot" style="background:${typeColor(e.type)}" title="${escapeHtml(e.name)}"></span>`).join('');
   const variants = (card.levelUps||[]).map(v=>{ const sel = v.selectedAbility ? v.selectedAbility.label : 'ability'; return `<span class="mini-pill" title="${escapeHtml((v.selectedAbility?.kind||'') + ': ' + sel)}">+${escapeHtml(sel)}</span>`; }).join('');
-  const attacks = (card.attacks||[]).slice(0,3).map((a,idx)=>`
-    <button class="atk-row atk-btn" data-atk-idx="${idx}">
+  const attachedCount = (card.attachedEnergy||[]).length;
+  const retreatCost = Number(card.retreat || 0);
+  const p = activePlayer();
+  const energyTurn = p ? (p.energyAttachedThisTurn ? 'Energy attached this turn: yes' : 'Energy attached this turn: no') : '';
+  const showDetails = state.cardView === 'details';
+  const attacks = (card.attacks||[]).slice(0,3).map((a,idx)=>{
+    const cost = a.cost || [];
+    const check = canPayEnergyCost(card.attachedEnergy || [], cost);
+    const affordable = check.ok ? '' : ' atk-unaffordable';
+    const title = check.ok ? escapeHtml(a.name||'Attack') : escapeHtml((a.name||'Attack') + ' — ' + check.reason);
+    const effect = showDetails && a.effect ? `<div class="atk-effect muted small">${escapeHtml(a.effect)}</div>` : '';
+    return `
+    <button class="atk-row atk-btn${affordable}" data-atk-idx="${idx}" title="${title}">
       <div class="atk-name">${escapeHtml(a.name||'Attack')}</div>
       <div class="atk-dmg">${escapeHtml(a.damage||'')}</div>
-      <div class="atk-cost">${(a.cost||[]).map(t=>`<span class="energy-dot small-dot" style="background:${typeColor(t)}" title="${escapeHtml(t)}"></span>`).join('')}</div>
+      <div class="atk-cost">${cost.map(t=>`<span class="energy-dot small-dot" style="background:${typeColor(t)}" title="${escapeHtml(t)}"></span>`).join('')}${cost.length===0?'<span class="muted small">free</span>':''}</div>
+      ${effect}
     </button>
-  `).join('');
+  `;
+  }).join('');
+  const rulesLine = showDetails && (card.rules||[]).length ? `<div class="muted small" style="margin-top:6px;">${escapeHtml((card.rules||[]).join(' '))}</div>` : '';
 
   return `
     <div class="poke-card-large ${isActive ? 'is-active-card' : ''}" data-play-uid="${escapeHtml(card.uid)}">
@@ -1156,10 +1588,14 @@ function renderPokemonCardLarge(card, isActive) {
       </div>
       <div class="poke-card-info compact-info">
         <div class="poke-card-name">${escapeHtml(card.name)}</div>
+        <div class="poke-card-status muted small">${showDetails ? `Energy ${attachedCount} · Retreat ${retreatCost} · ${energyTurn}` : `E${attachedCount} · Retreat ${retreatCost}`}</div>
         ${attacks ? `<div class="attacks">${attacks}</div>` : '<div class="muted small" style="margin-top:8px;">Tap Details for card text.</div>'}
+        ${rulesLine}
         <div class="active-controls compact-controls">
+          <button class="btn btn-small" id="dmgActive10">Damage -10</button>
+          <button class="btn btn-small" id="dmgActive30">Damage -30</button>
           <button class="btn btn-small" id="healActive10">Heal +10</button>
-          <button class="btn btn-small" id="promoteBenchBtn">Switch</button>
+          <button class="btn btn-small" id="promoteBenchBtn">Switch bench</button>
           <button class="btn btn-small" id="openActiveCardBtn">Details</button>
         </div>
       </div>
@@ -1175,13 +1611,13 @@ function renderPokemonCardSmall(card) {
     <div class="poke-card-small">
       <div class="poke-card-small-art">${cardImageHtml(card)}</div>
       <div class="poke-card-small-name">${escapeHtml(card.name)}</div>
-      <div class="poke-card-small-meta">${remaining}/${hp} HP · E${(card.attachedEnergy||[]).length} · V${(card.levelUps||[]).length}</div>
+      <div class="poke-card-small-meta">${remaining}/${hp} HP Â· E${(card.attachedEnergy||[]).length} Â· V${(card.levelUps||[]).length}</div>
     </div>
   `;
 }
 
 function renderHandCard(card) {
-  const meta = card.kind === 'energy' ? `Energy · ${escapeHtml(card.type)}` : `${escapeHtml(card.stage||'')} · HP ${escapeHtml(String(card.hp||'-'))}`;
+  const meta = card.kind === 'energy' ? `Energy Â· ${escapeHtml(card.type)}` : `${escapeHtml(card.stage||'')} Â· HP ${escapeHtml(String(card.hp||'-'))}`;
   return `
     <button class="hand-card" data-hand-uid="${escapeHtml(card.uid)}" title="${escapeHtml(card.name)}">
       <div class="hand-card-art">${cardImageHtml(card)}</div>
@@ -1226,11 +1662,56 @@ function renderPool() {
   `).join('') + (pool.length > 12 ? `<div class="muted small" style="align-self:center;">+${pool.length-12} more...</div>` : '');
 }
 
+function renderBattleBench() {
+  const el = document.getElementById('battleBenchSlots');
+  if (!el) return;
+  const p = activePlayer();
+  if (!p) { el.innerHTML = ''; return; }
+  if (!p.bench.length) {
+    el.innerHTML = '<div class="muted small" style="padding:8px 0;">No bench Pokemon.</div>';
+    return;
+  }
+  el.innerHTML = p.bench.map(card => `
+    <button class="poke-card-small bench-switch-card" data-battle-bench="${escapeHtml(card.uid)}" title="Switch to ${escapeHtml(card.name)}">
+      <div class="poke-card-small-art">${cardImageHtml(card)}</div>
+      <div class="poke-card-small-name">${escapeHtml(card.name)}</div>
+      <div class="poke-card-small-meta">${Math.max(0, Number(card.hp||0)-Number(card.damage||0))}/${card.hp||'?'} HP · E${(card.attachedEnergy||[]).length}</div>
+      <div class="bench-switch-label">Switch in</div>
+    </button>
+  `).join('');
+  el.querySelectorAll('[data-battle-bench]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const uid = btn.getAttribute('data-battle-bench');
+      const card = p.bench.find(c=>c.uid===uid);
+      if (!card) return;
+      // If active exists, this is a normal switch (not free retreat) - in standard TCG you'd retreat.
+      // But the app already has Retreat button for proper retreat. This button is used for KO promotion / manual switch clarity.
+      if (p.active) {
+        const ok = await showConfirmModal('Switch Pokemon?', `Move ${p.active.name} to bench and make ${card.name} active? (This does not pay retreat cost; use Retreat for standard retreat.)`, 'Switch', 'Cancel');
+        if (!ok) return;
+        pushHistory('switch');
+      }
+      const i = p.bench.findIndex(c=>c.uid===uid);
+      if (i < 0) return;
+      const [picked] = p.bench.splice(i,1);
+      if (p.active) p.bench.push(p.active);
+      p.active = picked;
+      log(`${p.name} switched active to ${picked.name}.`);
+      renderPlayer(); renderBattleActive(); renderWild(); autoSave();
+    });
+  });
+}
+
 function renderBattleActive() {
   const el = document.getElementById('battleActiveSlot');
   if (!el) return;
   const p = activePlayer();
-  el.innerHTML = p && p.active ? renderPokemonCardLarge(p.active, true) : '<div class="empty-slot">No active Pokemon. Go to Party to set one.</div>';
+  if (p && p.active) {
+    el.innerHTML = renderPokemonCardLarge(p.active, true);
+  } else {
+    const hasBench = p && p.bench.length > 0;
+    el.innerHTML = `<div class="empty-slot">${hasBench ? '<strong>No active Pokemon!</strong><br><span class="muted small">Your active Pokemon was knocked out. Tap a bench Pokemon below to promote it.</span>' : 'No active Pokemon. Go to Party to set one.'}</div>`;
+  }
   // wire controls inside battle active slot too
   const d10 = el.querySelector('#dmgActive10');
   const d30 = el.querySelector('#dmgActive30');
@@ -1247,6 +1728,7 @@ function renderBattleActive() {
   el.querySelectorAll('[data-atk-idx]').forEach(btn => {
     btn.addEventListener('click', () => { const idx = Number(btn.dataset.atkIdx); activeAttack(idx); });
   });
+  renderBattleBench();
 }
 
 function nearestLocationIdForPlayer(pIndex=state.activePlayer) {
@@ -1257,13 +1739,19 @@ function nearestLocationIdForPlayer(pIndex=state.activePlayer) {
   r.locations.forEach(loc => { const d = Math.hypot(tok.x-loc.x, tok.y-loc.y); if(d<bestD){bestD=d; best=loc.id;} });
   return best;
 }
+function getRegionConnections(region) {
+  // Per-hub layout/connections: current ring layout is the intended layout (Damon confirmed).
+  // Connections are explicit per region (default ring from location order). Edit here if a hub layout changes.
+  if (Array.isArray(region.connections) && region.connections.length) return region.connections;
+  const ids = region.locations.map(l => l.id);
+  const conns = [];
+  for (let i = 0; i < ids.length; i++) conns.push([ids[i], ids[(i + 1) % ids.length]]);
+  return conns;
+}
+
 function isAdjacent(locAId, locBId) {
-  const r=currentRegion();
-  const ids=r.locations.map(l=>l.id);
-  const a=ids.indexOf(locAId), b=ids.indexOf(locBId);
-  if(a<0||b<0) return false;
-  const n=ids.length;
-  return b === (a+1)%n || b === (a-1+n)%n; // ring adjacency (matches board)
+  const r = currentRegion();
+  return getRegionConnections(r).some(([a,b]) => (a===locAId && b===locBId) || (a===locBId && b===locAId));
 }
 function movePlayerToLocation(pIndex, locId) {
   const tok = state.tokens[pIndex];
@@ -1299,6 +1787,7 @@ function handleLocationClick(locId) {
   state.selectedLocationId = locId;
   renderLocations(currentRegion());
   renderLocationSummary();
+  if (window.Board3D && window.Board3D.onLocationSelected) window.Board3D.onLocationSelected(locId);
 
   if (state.pendingAction === 'move' || state.pendingAction === 'wild') {
     const from = nearestLocationIdForPlayer(state.activePlayer);
@@ -1328,6 +1817,9 @@ function handleLocationClick(locId) {
     if (loc.type === 'pokemon-center') {
       p.actionTokens -= 1; state.pendingAction=null; renderPlayer(); pokemonCenter(p); log(`${p.name} used Heroic Action at Pokemon Center.`); return;
     }
+    if (loc.type === 'town') {
+      p.actionTokens -= 1; state.pendingAction=null; visitTownCenter(p, loc); return;
+    }
     // heroic can also start interaction/catch context; for now start encounter as interaction
     p.actionTokens -= 1;
     state.pendingAction = null;
@@ -1344,26 +1836,35 @@ function handleLocationClick(locId) {
 function renderLocationSummary() {
   const el = document.getElementById('locationSummary');
   const nameEl = document.getElementById('selectedLocationName');
+  const typeEl = document.getElementById('selectedLocationType');
+  const actionBtn = document.getElementById('locationActionBtn');
   if (!el) return;
   const loc = state.selectedLocationId ? getLocation(state.selectedLocationId) : null;
   const r = currentRegion();
-  if (!loc) { if(nameEl) nameEl.textContent='Select a location'; el.innerHTML = '<p class="muted">Tap a map location to see what you can do there.</p>'; return; }
+  if (!loc) { if(nameEl) nameEl.textContent='Select a location'; if(typeEl) typeEl.textContent=''; if(actionBtn) actionBtn.textContent='Search for Pokemon'; el.innerHTML = '<p class="muted">Tap a map location to see what you can do there.</p>'; return; }
   if(nameEl) nameEl.textContent = loc.name;
+  if(typeEl) typeEl.textContent = loc.type.replace('-', ' ');
   const pool = getPool(loc.id);
-  const poolLine = hasSeedPool(loc) && loc.type !== 'elite4' ? `<div class="summary-line"><strong>Wild encounters:</strong> ${pool.length} unknown</div>` : '';
+  const poolLine = hasSeedPool(loc) && loc.type !== 'elite4' ? `<div class="summary-line"><strong>Hidden wild pool:</strong> ${pool.length} card(s)</div>` : '';
   const obj = {
-    'tall-grass': 'Wild grass. Spend an Attack action to encounter a hidden wild Pokemon.',
-    'pokemon-center': 'Heal up. Use Pokemon Center to restore discard to deck and refresh potions.',
-    'dungeon': 'Dungeon with trainers/wilds. Spend Attack to encounter. (3 trainers before gym leader.)',
-    'gym': `Gym (${loc.leader||r.badge}). Beat 3 dungeon trainers + 3 gym trainers + deck threshold ${r.threshold}, then challenge leader.`,
-    'town': 'Safe stop. Plan your route.',
-    'elite4': `Boss fight: ${loc.leader||loc.name}. No Pokemon Center healing between Elite 4 fights.`
+    'tall-grass': 'Wild grass. Spend an Attack action to encounter a hidden wild Pokemon. (Basics in wild; see region rules.)',
+    'pokemon-center': 'Pokemon Center: return discard pile to deck and wake from KO. (Potions refill at Town Centers.)',
+    'dungeon': 'Dungeon with trainers/wilds. Use Gym Progress panel for scripted trainer encounters (3 trainers). You can also investigate for a wild encounter.',
+    'gym': `Gym (${loc.leader||r.badge}). Beat 3 dungeon trainers + 3 gym trainers + deck threshold ${deckThresholdForRegion(r)}, then challenge leader. Leader has several Pokemon (not 1).`,
+    'town': 'Town Center: use Heroic Action here to refill potions and buy 1 Great Ball (max 1 at a time).',
+    'elite4': `Boss fight: ${loc.leader||loc.name}. Fight in order. No Pokemon Center healing between Elite 4 fights. Potions allowed; no revives.`
   }[loc.type] || 'Location.';
   el.innerHTML = `
     <div class="summary-type">${escapeHtml(loc.type.replace('-',' '))}</div>
     <p class="summary-text">${escapeHtml(obj)}</p>
     ${poolLine}
   `;
+  if (actionBtn) {
+    if (loc.type === 'pokemon-center') actionBtn.textContent = 'Use Pokemon Center';
+    else if (loc.type === 'town') actionBtn.textContent = 'Visit Town Center (Heroic)';
+    else if (loc.type === 'dungeon' || loc.type === 'gym' || loc.type === 'elite4') actionBtn.textContent = 'Investigate / Encounter';
+    else actionBtn.textContent = 'Search for Pokemon';
+  }
 }
 
 function renderWild() {
@@ -1395,10 +1896,21 @@ function renderWild() {
       <div class="poke-card-info compact-info">
         <div class="poke-card-name">${escapeHtml(w.name)}</div>
         ${attacks ? `<div class="attacks">${attacks}</div>` : '<div class="muted small" style="margin-top:8px;">No attack data.</div>'}
-        <div class="muted small" style="margin-top:8px;">Catch = Heroic: discard 1 Energy, flip coin. Half HP gives one reroll on fail.</div>
+        <div class="active-controls compact-controls" style="margin-top:8px;">
+          <button class="btn btn-small" id="wildDmg10">Wild -10</button>
+          <button class="btn btn-small" id="wildDmg30">Wild -30</button>
+          <button class="btn btn-small" id="wildHeal10">Wild +10 heal</button>
+        </div>
+        <div class="muted small" style="margin-top:8px;">Catch = discard 1 Energy, flip coin. Half HP gives one reroll on fail. Manual damage controls are for effects/status not auto-resolved.</div>
       </div>
     </div>
   `;
+  const wd10 = document.getElementById('wildDmg10');
+  const wd30 = document.getElementById('wildDmg30');
+  const wh10 = document.getElementById('wildHeal10');
+  if (wd10) wd10.onclick = () => wildDamage(10);
+  if (wd30) wd30.onclick = () => wildDamage(30);
+  if (wh10) wh10.onclick = () => wildHeal(10);
 }
 
 let modalMode = null; // 'location' | 'card'
@@ -1494,7 +2006,7 @@ function renderCardModal() {
   const attacksHtml = (card.attacks||[]).map(a => `
     <div class="detail-attack">
       <strong>${escapeHtml(a.name||'Attack')}</strong> ${a.damage ? `<span class="muted">(${escapeHtml(a.damage)})</span>` : ''}
-      <div class="muted small">Cost: ${(a.cost||[]).join(', ') || '—'}</div>
+      <div class="muted small">Cost: ${(a.cost||[]).join(', ') || 'â€”'}</div>
       ${a.effect ? `<div class="small">${escapeHtml(a.effect)}</div>` : ''}
     </div>
   `).join('');
@@ -1530,15 +2042,18 @@ function renderCardModal() {
   const actions = [];
   if (modalCardSource === 'hand') {
     const koVariant = (!isEnergy && playerHadKOdPokemon(p, card));
+    const inCombat = !!(state.currentWild || state.encounterContext);
     if (isEnergy) {
-      actions.push(btn('Discard for +1 action token', () => { discardFromHandForTokens(p, card.uid); closeModal(); }));
-      actions.push(btn('Attach to active Pokemon', () => { if(p.active){ attachEnergyFromHand(p, card.uid, p.active.uid); closeModal(); } else { log('No active Pokemon.'); } }));
+      if (!inCombat) actions.push(btn('Discard for +1 action token (outside combat)', () => { discardFromHandForTokens(p, card.uid); closeModal(); }));
+      actions.push(btn('Attach to active Pokemon (1/turn)', () => { if(p.active){ attachEnergyFromHand(p, card.uid, p.active.uid); closeModal(); } else { log('No active Pokemon.'); } }));
+      if (p.bench.length > 0) {
+        p.bench.forEach((b,i) => actions.push(btn('Attach to bench: ' + b.name, () => { attachEnergyFromHand(p, card.uid, b.uid); closeModal(); })));
+      }
     } else if (koVariant) {
-      actions.push(btn(`Use as neutral energy (+${card.retreat||0} tokens, KO'd-variant rule)`, () => { discardAsNeutralEnergy(p, card.uid); closeModal(); }));
+      actions.push(btn(`Apply as neutral energy (KO'd-variant rule, max 1/turn per Pokemon)`, async () => { closeModal(); await attachNeutralEnergyFromHand(p, card.uid); }));
       actions.push(btn('Add to deck (top)', () => { const c=removeFromHand(p,card.uid); if(c){p.deck.unshift(c); log(`Moved ${c.name} to top of deck.`); renderPlayer(); closeModal();} }));
     } else {
-      actions.push(btn(`Discard for action tokens (retreat ${card.retreat||0})`, () => { discardFromHandForTokens(p, card.uid); closeModal(); }));
-      actions.push(btn(`Use as neutral energy (+${card.retreat||0} tokens)`, () => { discardAsNeutralEnergy(p, card.uid); closeModal(); }));
+      if (!inCombat) actions.push(btn(`Discard for action tokens (retreat ${card.retreat||0}, outside combat)`, () => { discardFromHandForTokens(p, card.uid); closeModal(); }));
       actions.push(btn('Set as active', () => { setActiveFromHand(p, card.uid); closeModal(); }));
       actions.push(btn('Put on bench', () => { benchFromHand(p, card.uid); closeModal(); }));
       actions.push(btn('Add to deck (top)', () => { const c=removeFromHand(p,card.uid); if(c){p.deck.unshift(c); log(`Moved ${c.name} to top of deck.`); renderPlayer(); closeModal();} }));
@@ -1553,7 +2068,15 @@ function renderCardModal() {
       p.bench.push(p.active); p.active=null; log(`${p.name} moved ${card.name} to bench.`); renderPlayer(); closeModal();
     }));
     actions.push(btn('Move to discard', () => { discardFromPlay(p, card.uid); closeModal(); }));
-    actions.push(btn('Use as level-up target: open search', () => { els.searchName.value = card.name.split(' ')[0]; closeModal(); document.getElementById('searchName').focus(); log('Search for a same-species variant, then use "Add as variant to active".'); }));
+    actions.push(btn('Level up: search same-species variant', () => { els.searchName.value = card.name.split(' ')[0]; closeModal(); openPartyDrawer(); log('Search for a same-species variant, then use "Add as variant to active".'); }));
+    actions.push(btn('Evolve (meta rule)', async () => {
+      const lv = (p.active?.levelUps||[]).length;
+      const ok = await showConfirmModal('Meta evolution (rule)', `Rule: once leveled up 3 times and you have 4 of its cards, the next victory you may choose to evolve to 1 card of the new evolved form. No in-game TCG evolution.\n\nThis Pokemon has ${lv}/3 level-ups. Only proceed if the rule conditions are met (Damon's rule).`, 'Open evolution search', 'Cancel');
+      if (!ok) return;
+      els.searchName.value = card.name.split(' ')[0];
+      closeModal(); openPartyDrawer();
+      log('Meta evolution: search the evolved form, then use "Evolve active into this card" from the card modal. (Must meet rule conditions.)');
+    }));
   } else if (modalCardSource === 'bench') {
     actions.push(btn('Promote to active', () => { moveBenchToActive(p, card.uid); closeModal(); }));
     actions.push(btn('Attach selected hand energy (manual: click energy in hand)', () => { log('To attach energy: click the energy in hand, then "Attach to active Pokemon" (or use card actions). For bench attach, use the quick attach button below.'); }));
@@ -1563,7 +2086,7 @@ function renderCardModal() {
     actions.push(btn('Add to deck', async () => { await addSearchedCardToDeck(card); closeModal(); }));
     actions.push(btn('Set as active / bench', async () => { await addSearchedCardAsActive(card); closeModal(); }));
     actions.push(btn('Add as variant to active (level up)', async () => { await addVariantFromSearch(card); closeModal(); }));
-    // No in-game evolution in TCG part (Damon ruling): come in with evolved form you have in party.
+    actions.push(btn('Evolve active into this card (meta rule)', async () => { await evolveFromSearch(card); closeModal(); }));
     actions.push(btn('Add to selected location pool', async () => { await addSearchedCardToPool(card); closeModal(); }));
   } else if (modalCardSource === 'pool') {
     actions.push(btn('Make current wild', () => {
@@ -1591,6 +2114,45 @@ function btn(label, onClick) {
   b.onclick = onClick;
   return b;
 }
+
+let _choiceResolver = null;
+function closeChoiceModal(result=null) {
+  const bd = document.getElementById('choiceBackdrop');
+  if (bd) bd.classList.add('hidden');
+  const r = _choiceResolver; _choiceResolver = null;
+  if (r) r(result);
+}
+function showChoiceModal({ eyebrow='Choice', title='Choose', text='', options=[] }) {
+  // options: [{label, description, value, primary, danger}]
+  const bd = document.getElementById('choiceBackdrop');
+  document.getElementById('choiceEyebrow').textContent = eyebrow;
+  document.getElementById('choiceTitle').textContent = title;
+  document.getElementById('choiceText').innerHTML = text;
+  const wrap = document.getElementById('choiceOptions');
+  wrap.innerHTML = '';
+  options.forEach(opt => {
+    const b = document.createElement('button');
+    b.className = 'choice-option' + (opt.primary ? ' primary' : '');
+    b.innerHTML = '<strong>' + escapeHtml(opt.label) + '</strong>' + (opt.description ? '<span>' + escapeHtml(opt.description) + '</span>' : '');
+    b.onclick = () => closeChoiceModal(opt.value);
+    wrap.appendChild(b);
+  });
+  bd.classList.remove('hidden');
+  return new Promise(resolve => { _choiceResolver = resolve; });
+}
+function showConfirmModal(title, text, confirmLabel='Confirm', cancelLabel='Cancel') {
+  return showChoiceModal({
+    eyebrow:'Confirm', title, text: '<p>' + escapeHtml(text) + '</p>',
+    options: [
+      { label: confirmLabel, value: true, primary: true },
+      { label: cancelLabel, value: false }
+    ]
+  });
+}
+function showNoticeModal(title, text, okLabel='OK') {
+  return showChoiceModal({ eyebrow:'Notice', title, text: '<p>' + escapeHtml(text) + '</p>', options:[{label:okLabel, value:true, primary:true}] });
+}
+
 // ---- Board / location (kept from original, adapted) ----
 function hasSeedPool(loc) { return !['pokemon-center','town'].includes(loc.type); }
 function defaultSeedCount(loc) {
@@ -1616,9 +2178,8 @@ function locationRules(region, loc) {
     case 'pokemon-center':
       return [
         "Return your full discard pile to your deck.",
-        "Refresh potions.",
         "If all your Pokemon were knocked out, you wake up here.",
-        "Elite 4 note: no Pokemon Center healing between Elite 4 fights (and KO during Elite 4 restarts the run)."
+        "Potions are filled at Town Centers (not here)."
       ];
     case 'dungeon':
       return [
@@ -1639,8 +2200,9 @@ function locationRules(region, loc) {
       ];
     case 'town':
       return [
-        "Town hub for planning and moving through the subregion.",
-        "Use this as a safe route/location node on the board (no special combat rule unless you decide one)."
+        "Town hub / Town Center: use Heroic Action here to refill potions and buy 1 Great Ball (max 1 at a time).",
+        "Great Ball: spend it for one additional coin flip if you failed a catch.",
+        "Potions are filled at Town Centers (not Pokemon Centers)."
       ];
     case 'elite4':
       return [
@@ -1696,7 +2258,7 @@ function placeTokens() {
       id: 'p'+(i+1),
       label: 'P'+(i+1),
       cls: 'p'+(i+1),
-      trainer: state.trainerChoices[i] || (i % 2 === 0 ? 'boy' : 'girl'),
+      trainer: state.trainerChoices[i] || (['ethan','trainer','dawn','serena'][i] || 'ethan'),
       x: Math.max(6, Math.min(94, start.x + o.x)),
       y: Math.max(6, Math.min(94, start.y + o.y))
     });
@@ -1744,6 +2306,7 @@ function render() {
   renderPrompt();
   renderLocationSummary();
   updateTokenUI();
+  renderGymProgress();
 }
 
 function renderArt(r) {
@@ -1773,7 +2336,7 @@ function renderArt(r) {
     ${showPaint ? `<rect width="1200" height="980" fill="url(#bggrad)"/>
     <ellipse cx="600" cy="460" rx="470" ry="330" fill="url(#glow)"/>
     <path d="M0 700 C 160 660, 280 780, 430 730 C 590 675, 700 790, 900 730 C 1020 695, 1120 750, 1200 720 L1200 980 L0 920 Z" fill="${b}" opacity="0.35"/>` : ``}
-    ${[...r.locations].sort((p,q)=>Math.atan2(p.y-50, p.x-50) - Math.atan2(q.y-50, q.x-50)).map((l, i) => { const ring = [...r.locations].sort((p,q)=>Math.atan2(p.y-50, p.x-50) - Math.atan2(q.y-50, q.x-50)); const n = ring[(i + 1) % ring.length]; return `<line x1="${l.x*12}" y1="${l.y*9.8}" x2="${n.x*12}" y2="${n.y*9.8}" stroke="rgba(255,255,255,0.35)" stroke-width="3" stroke-dasharray="8 10"/>`; }).join('')}
+    ${getRegionConnections(r).map(([aId,bId]) => { const a=r.locations.find(l=>l.id===aId); const b=r.locations.find(l=>l.id===bId); if(!a||!b) return ''; return `<line x1=\"${a.x*12}\" y1=\"${a.y*9.8}\" x2=\"${b.x*12}\" y2=\"${b.y*9.8}\" stroke=\"rgba(255,255,255,0.38)\" stroke-width=\"3\" stroke-dasharray=\"8 10\"/>`; }).join('')}
     <text x="600" y="960" text-anchor="middle" font-size="22" fill="rgba(255,255,255,0.28)" font-family="Trebuchet MS, sans-serif">${r.name}</text>
   `;
 }
@@ -1803,7 +2366,7 @@ function renderLocations(r) {
 function renderTokens() {
   els.tokensLayer.innerHTML = '';
   state.tokens.forEach(t => {
-    const tr = TRAINERS[t.trainer] || TRAINERS.boy;
+    const tr = TRAINERS[t.trainer] || TRAINERS.ethan;
     const el = document.createElement('div');
     el.className = `token ${t.cls}`;
     el.style.left = t.x + '%';
@@ -1821,7 +2384,7 @@ function renderTrainerSetup() {
     const wrap = document.createElement('div');
     wrap.className = 'trainer-picker';
     wrap.innerHTML = `<span class="trainer-picker-label">P${i+1}</span>`;
-    ['boy','girl'].forEach(key => {
+    ['ethan','trainer','dawn','serena'].forEach(key => {
       const tr = TRAINERS[key];
       const btn = document.createElement('button');
       btn.className = `trainer-choice ${(state.trainerChoices[i]||'boy')===key ? 'active' : ''}`;
@@ -1920,6 +2483,7 @@ function resetHub() {
   // keep pools per location? reset for this hub
   state.locationPools = {};
   state.currentWild = null;
+  state.encounterContext = null;
   r.locations.forEach(loc => { state.seedCounts[loc.id] = defaultSeedCount(loc); state.locationPools[loc.id] = []; });
   placeTokens();
   render();
@@ -1935,10 +2499,14 @@ function newDigitalGame() {
   state.log = [];
   state.currentWild = null;
   state.locationPools = {};
+  state.gymProgress = {};
+  state.encounterContext = null;
+  state.history = [];
   ensurePlayers();
   resetHub();
   renderPlayer();
-  log('New digital game started. Set up starters (search a Pokemon, add as active, then "Add 6 Energy" and "Draw 5").');
+  log('New digital game started. Pick a starter and begin your journey.');
+  autoSave();
 }
 
 function init() {
@@ -1951,12 +2519,22 @@ function init() {
   els.regionSelect.addEventListener('change', e => { state.regionIndex = +e.target.value; resetHub(); });
   els.playerCount.addEventListener('change', e => { state.playerCount = +e.target.value; ensurePlayers(); resetHub(); renderPlayer(); });
   els.resetBtn.addEventListener('click', resetHub);
-  els.newGameBtn.addEventListener('click', () => { if (confirm('Start a new digital game? This resets player cards/state.')) newDigitalGame(); });
+  els.newGameBtn.addEventListener('click', async () => { if (await showConfirmModal('Start a new digital game?', 'This resets player cards/state.', 'New game', 'Cancel')) newDigitalGame(); });
   if (els.prevPrompt) els.prevPrompt.addEventListener('click', () => { state.promptIndex = (state.promptIndex - 1 + PROMPTS.length) % PROMPTS.length; renderPrompt(); });
   if (els.nextPrompt) els.nextPrompt.addEventListener('click', () => { state.promptIndex = (state.promptIndex + 1) % PROMPTS.length; renderPrompt(); });
   els.modalClose.addEventListener('click', closeModal);
   els.modalBackdrop.addEventListener('click', (e) => { if (e.target === els.modalBackdrop) closeModal(); });
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeModal(); closeChoiceModal(null); } });
+  const choiceClose = document.getElementById('choiceClose');
+  const choiceBackdrop = document.getElementById('choiceBackdrop');
+  if (choiceClose) choiceClose.addEventListener('click', () => closeChoiceModal(null));
+  if (choiceBackdrop) choiceBackdrop.addEventListener('click', (e) => { if (e.target === choiceBackdrop) closeChoiceModal(null); });
+  const saveBtn = document.getElementById('saveGameBtn');
+  const undoBtn = document.getElementById('undoBtn');
+  const clearSaveBtn = document.getElementById('clearSaveBtn');
+  if (saveBtn) saveBtn.addEventListener('click', () => saveGame('manual'));
+  if (undoBtn) undoBtn.addEventListener('click', undoLast);
+  if (clearSaveBtn) clearSaveBtn.addEventListener('click', async () => { if(await showConfirmModal('Clear saved game?','This removes the local autosave from this browser.','Clear save','Cancel')) clearSave(); });
 
   els.activePlayerSelect.addEventListener('change', e => { state.activePlayer = +e.target.value; renderPlayer(); });
   els.drawBtn.addEventListener('click', () => { const p=activePlayer(); const need=Math.max(0,5-p.hand.length); if(need===0){ log(`${p.name} already has 5+ cards in hand.`); return; } const d=drawCards(p,need); log(`${p.name} drew to 5 (${d.length} card(s)).`); });
@@ -1991,23 +2569,46 @@ function init() {
     state.pendingAction = 'wild'; updateTokenUI(); log(`${p.name} prepared Wild action (acts as Move/Attack/Heroic). Tap a location.`);
   });
   const locationActionBtn = document.getElementById('locationActionBtn');
-  if (locationActionBtn) locationActionBtn.addEventListener('click', () => {
+  if (locationActionBtn) locationActionBtn.addEventListener('click', async () => {
     if (!state.selectedLocationId) { log('Select a location first.'); return; }
+    const loc = getLocation(state.selectedLocationId);
     const p=activePlayer();
+    if (loc && loc.type === 'pokemon-center') {
+      // Heroic/interact at center: free convenience action (also available as Heroic). No token required to match "interact".
+      pokemonCenter(p);
+      showToast('Pokemon Center');
+      autoSave();
+      return;
+    }
+    if (loc && loc.type === 'town') {
+      if(!p||p.actionTokens<=0){ log('No action tokens. Discard a card for tokens, then use Heroic at Town Center.'); showToast('Need an action token'); return; }
+      pushHistory('town center');
+      p.actionTokens -= 1; state.pendingAction=null; renderPlayer();
+      visitTownCenter(p, loc);
+      return;
+    }
     if(!p||p.actionTokens<=0){ log('No action tokens. Discard a card for tokens, then Attack.'); showToast('Need an action token'); return; }
+    pushHistory('investigate');
     p.actionTokens -= 1; state.pendingAction=null; renderPlayer();
     log(`${p.name} spent 1 action token to investigate ${getLocation(state.selectedLocationId)?.name || 'location'}.`);
     startEncounterAtLocation(state.selectedLocationId);
+    autoSave();
   });
   const runBtn = document.getElementById('runBtn');
   if (runBtn) runBtn.addEventListener('click', () => { 
+    pushHistory('run');
     if(state.currentWild){ wildEscapes(); } 
+    endBattleReturnSurvivors(activePlayer());
+    state.encounterContext = null;
     const bo=document.getElementById('battle-overlay'); if(bo) bo.classList.add('hidden');
     showScreen('map-screen'); 
+    autoSave();
   });
-  els.pokemonCenterBtn.addEventListener('click', () => pokemonCenter(activePlayer()));
+  els.pokemonCenterBtn.addEventListener('click', () => { pushHistory('pokemon center'); pokemonCenter(activePlayer()); autoSave(); });
   const healBattleBtn = document.getElementById('healBattleBtn');
-  if (healBattleBtn) healBattleBtn.addEventListener('click', () => healBetweenBattles(activePlayer()));
+  if (healBattleBtn) healBattleBtn.addEventListener('click', () => { pushHistory('heal'); healBetweenBattles(activePlayer()); autoSave(); });
+  const usePotionBtn = document.getElementById('usePotionBtn');
+  if (usePotionBtn) usePotionBtn.addEventListener('click', () => { pushHistory('potion'); usePotion(activePlayer()); autoSave(); });
   const seedMode = document.getElementById('seedMode');
   if (seedMode) seedMode.addEventListener('change', (e)=>{ state.seedMode = e.target.value; log(`Seed mode: ${state.seedMode}`); });
   els.shuffleBtn.addEventListener('click', () => { shuffleDeck(activePlayer()); log(`${activePlayer().name} shuffled deck.`); });
@@ -2022,8 +2623,19 @@ function init() {
     const quickStarterBtn = document.getElementById('quickStarterBtn');
   if (quickStarterBtn) quickStarterBtn.addEventListener('click', async () => {
     const p = activePlayer();
-    if (p.active || p.hand.length || p.deck.length) { if(!confirm('Player already has cards. Quick starter will add to current state. Continue?')) return; }
-    const name = window.prompt('Starter Pokemon name (e.g. Charmander, Squirtle, Bulbasaur):','Squirtle');
+    if (p.active || p.hand.length || p.deck.length) { if(!await showConfirmModal('Add quick starter?','Player already has cards. Quick starter will add to current state.','Continue','Cancel')) return; }
+    const name = await showChoiceModal({
+      eyebrow:'Starter',
+      title:'Choose a starter Pokemon',
+      text:'<p>Pick a starter (Basic). You will get this Pokemon + 6 matching Energy + draw to 5.</p>',
+      options:[
+        {label:'Bulbasaur', value:'Bulbasaur', primary:true},
+        {label:'Charmander', value:'Charmander'},
+        {label:'Squirtle', value:'Squirtle'},
+        {label:'Pikachu', value:'Pikachu'},
+        {label:'Cancel', value:null}
+      ]
+    });
     if (!name) return;
     try {
       els.seedStatus.textContent = 'Setting up starter...';
@@ -2040,7 +2652,7 @@ function init() {
       drawCards(p,5);
       log(`${p.name} starter ready: ${card.name} + 6 ${type} Energy + drew to 5.`);
       els.seedStatus.textContent = 'Starter ready.';
-      renderPlayer();
+      renderPlayer(); autoSave();
     } catch(e) { log('Starter setup failed: '+e.message); els.seedStatus.textContent='Starter failed.'; }
   });
 
@@ -2076,15 +2688,353 @@ function init() {
   els.wildDefeatBtn.addEventListener('click', wildDefeatedByActive);
   els.wildEscapeBtn.addEventListener('click', wildEscapes);
   const endBattleBtn = document.getElementById('endBattleBtn');
-  if (endBattleBtn) endBattleBtn.addEventListener('click', ()=> { endBattleReturnSurvivors(activePlayer()); const bo=document.getElementById('battle-overlay'); if(bo) bo.classList.add('hidden'); });
+  if (endBattleBtn) endBattleBtn.addEventListener('click', ()=> { pushHistory('end battle'); endBattleReturnSurvivors(activePlayer()); state.encounterContext = null; const bo=document.getElementById('battle-overlay'); if(bo) bo.classList.add('hidden'); renderGymProgress(); autoSave(); });
+  const retreatBtn = document.getElementById('retreatBtn');
+  if (retreatBtn) retreatBtn.addEventListener('click', retreatActive);
+  const endTurnBtn = document.getElementById('endTurnBtn');
+  if (endTurnBtn) endTurnBtn.addEventListener('click', endTurn);
 
   // seed players
   ensurePlayers();
   for (let i=0;i<state.playerCount;i++) state.players[i] = createPlayer(i);
   resetHub();
   renderPlayer();
-  log('Ready. Use "New digital game" to reset, or start by searching for a starter Pokemon.');
+  renderGymProgress();
+  renderSaveStatus();
+  log('Ready. Start a new journey or continue a saved one.');
 }
+
+
+
+function renderGymProgress() {
+  const el = document.getElementById('gymProgressPanel');
+  const label = document.getElementById('progressRegionLabel');
+  if (!el) return;
+  const r = currentRegion();
+  const p = activePlayer();
+  const gp = gymProgress(r.id);
+  if (label) label.textContent = r.name;
+  const threshold = deckThresholdForRegion(r);
+  const count = p ? playerDeckCardCountForThreshold(p) : 0;
+  const thresholdMet = count >= threshold;
+  const leaderReady = canChallengeGymLeader(r, p);
+
+  if (r.id === 6) {
+    // Elite 4
+    const names = ['Lorelei','Bruno','Agatha','Lance','Champion Blue'];
+    const idx = gp.eliteIndex || 0;
+    el.innerHTML = `
+      <div class="progress-row"><span><strong>Elite 4 run</strong><div class="progress-note">Fight in order. No Pokemon Center healing between fights. Potions allowed; no revives. KO restarts run.</div></span><span class="progress-badge ${idx>=5?'done':''}">${idx>=5?'Champion!':(idx+1)+'/5'}</span></div>
+      ${names.map((n,i)=>`<div class="progress-row"><span>${i+1}. ${escapeHtml(n)}</span><span class="progress-badge ${i<idx?'done':(i===idx?'':'locked')}">${i<idx?'Defeated':(i===idx?'Next':'Locked')}</span></div>`).join('')}
+      <div class="progress-actions">
+        <button class="btn btn-small btn-primary" id="startEliteBtn">${idx>=5?'Run complete':'Start/Next Elite fight ('+(names[idx]||'Done')+')'}</button>
+        <button class="btn btn-small" id="resetEliteBtn">Reset Elite run</button>
+      </div>
+      <div class="progress-note">Note: KO during Elite 4 = restart run (common-sense fill; confirm with Damon).</div>
+    `;
+    const startBtn = document.getElementById('startEliteBtn');
+    if (startBtn) startBtn.onclick = () => startEliteEncounter();
+    const resetBtn = document.getElementById('resetEliteBtn');
+    if (resetBtn) resetBtn.onclick = async () => { if(await showConfirmModal('Reset Elite 4 run?','This resets Elite 4 progress for this region.','Reset','Cancel')) { pushHistory('reset elite'); gp.eliteIndex=0; gp.leaderDefeated=false; gp.badgeEarned=false; renderGymProgress(); autoSave(); } };
+    return;
+  }
+
+  el.innerHTML = `
+    <div class="progress-row"><span><strong>Dungeon trainers</strong><div class="progress-note">Clear 3 trainers. On defeat flip coin: heads = trainer defeated, tails = summons second wild.</div></span><span class="progress-badge ${gp.dungeonTrainersDefeated>=3?'done':''}">${gp.dungeonTrainersDefeated}/3</span></div>
+    <div class="progress-row"><span><strong>Gym trainers</strong><div class="progress-note">Defeat 3 gym trainers before leader. No wild-summon coin rule in traditional sense.</div></span><span class="progress-badge ${gp.gymTrainersDefeated>=3?'done':''}">${gp.gymTrainersDefeated}/3</span></div>
+    <div class="progress-row"><span><strong>Deck threshold</strong><div class="progress-note">Pokemon cards owned (including variants). Threshold is a deck-building gate.</div></span><span class="progress-badge ${thresholdMet?'done':''}">${count}/${threshold}</span></div>
+    <div class="progress-row"><span><strong>Gym leader (${escapeHtml(r.badge)})</strong><div class="progress-note">Needs dungeon 3/3, gym 3/3, and threshold met. Leader has several Pokemon (not 1).</div></span><span class="progress-badge ${gp.badgeEarned?'done':(leaderReady?'':'locked')}">${gp.badgeEarned?'Badge earned':(leaderReady?'Ready':'Locked')}</span></div>
+    <div class="progress-actions">
+      <button class="btn btn-small" id="startDungeonTrainerBtn">Dungeon trainer</button>
+      <button class="btn btn-small" id="startGymTrainerBtn">Gym trainer</button>
+      <button class="btn btn-small btn-primary" id="challengeLeaderBtn">Challenge leader</button>
+    </div>
+    <div class="progress-note">${gp.badgeEarned ? 'Badge earned for this subregion. You can advance.' : 'Follow the documented gates. No mechanics invented.'}</div>
+  `;
+
+  const dungeonBtn = document.getElementById('startDungeonTrainerBtn');
+  if (dungeonBtn) dungeonBtn.onclick = () => startDungeonTrainerEncounter();
+  const gymBtn = document.getElementById('startGymTrainerBtn');
+  if (gymBtn) gymBtn.onclick = () => startGymTrainerEncounter();
+  const leaderBtn = document.getElementById('challengeLeaderBtn');
+  if (leaderBtn) leaderBtn.onclick = () => startGymLeaderEncounter();
+}
+
+async function ensureLocationPool(locId) {
+  const pool = getPool(locId);
+  if (pool.length > 0) return pool;
+  await seedLocationPool(locId);
+  return getPool(locId);
+}
+
+function getDungeonLocationForRegion(region) {
+  return region.locations.find(l=>l.type==='dungeon') || region.locations.find(l=>hasSeedPool(l)) || null;
+}
+function getGymLocationForRegion(region) {
+  return region.locations.find(l=>l.type==='gym') || null;
+}
+
+async function startDungeonTrainerEncounter() {
+  const r = currentRegion(); const p = activePlayer(); const gp = gymProgress(r.id);
+  if (gp.dungeonTrainersDefeated >= 3) { showToast('Dungeon trainers already cleared.'); return; }
+  const loc = getDungeonLocationForRegion(r);
+  if (!loc) { showNoticeModal('No dungeon', 'No dungeon location found for this region.'); return; }
+  if (p.actionTokens <= 0) { showNoticeModal('Need action token', 'Spend/earn action tokens first (discard a card for tokens).'); return; }
+  pushHistory('dungeon trainer');
+  p.actionTokens -= 1;
+  state.encounterContext = { kind:'dungeon-trainer', regionId:r.id, trainerIndex: gp.dungeonTrainersDefeated + 1, pokemonIndex: 1, awaitingCoinFlip:false };
+  await ensureLocationPool(loc.id);
+  if (getPool(loc.id).length === 0) { showNoticeModal('No cards', 'Could not seed dungeon encounter pool (TCGdex). Try again or seed manually.'); p.actionTokens += 1; state.encounterContext=null; renderPlayer(); return; }
+  revealWild(loc.id);
+  log(`Dungeon trainer ${gp.dungeonTrainersDefeated+1}/3: first Pokemon revealed. Defeat it, then flip coin (heads defeated, tails summons second wild).`);
+  showToast('Dungeon trainer battle!');
+  renderPlayer(); renderGymProgress(); autoSave();
+}
+
+async function startGymTrainerEncounter() {
+  const r = currentRegion(); const p = activePlayer(); const gp = gymProgress(r.id);
+  if (gp.gymTrainersDefeated >= 3) { showToast('Gym trainers already cleared.'); return; }
+  const loc = getGymLocationForRegion(r);
+  if (!loc) { showNoticeModal('No gym', 'No gym location found for this region.'); return; }
+  if (p.actionTokens <= 0) { showNoticeModal('Need action token', 'Spend/earn action tokens first (discard a card for tokens).'); return; }
+  pushHistory('gym trainer');
+  p.actionTokens -= 1;
+  state.encounterContext = { kind:'gym-trainer', regionId:r.id, trainerIndex: gp.gymTrainersDefeated + 1, pokemonIndex: 1, awaitingCoinFlip:false };
+  await ensureLocationPool(loc.id);
+  if (getPool(loc.id).length === 0) { showNoticeModal('No cards', 'Could not seed gym encounter pool. Try again.'); p.actionTokens += 1; state.encounterContext=null; renderPlayer(); return; }
+  revealWild(loc.id);
+  log(`Gym trainer ${gp.gymTrainersDefeated+1}/3 engaged (no wild-summon coin rule in traditional sense).`);
+  showToast('Gym trainer battle!');
+  renderPlayer(); renderGymProgress(); autoSave();
+}
+
+async function startGymLeaderEncounter() {
+  const r = currentRegion(); const p = activePlayer(); const gp = gymProgress(r.id);
+  if (gp.badgeEarned) { showToast('Badge already earned.'); return; }
+  if (!canChallengeGymLeader(r,p)) {
+    const threshold = deckThresholdForRegion(r);
+    const count = playerDeckCardCountForThreshold(p);
+    showNoticeModal('Leader locked', `Gym leader challenge gating (per rules):\n- Dungeon trainers: ${gp.dungeonTrainersDefeated}/3\n- Gym trainers: ${gp.gymTrainersDefeated}/3\n- Deck/Pokemon-card threshold: ${count}/${threshold}\n\nAll three must be met.`);
+    return;
+  }
+  if (p.actionTokens <= 0) { showNoticeModal('Need action token', 'Spend/earn action tokens first (discard a card for tokens).'); return; }
+  pushHistory('gym leader');
+  p.actionTokens -= 1;
+  const loc = getGymLocationForRegion(r);
+  state.encounterContext = { kind:'gym-leader', regionId:r.id, trainerIndex: 1, pokemonIndex: 1, awaitingCoinFlip:false };
+  if (loc) await ensureLocationPool(loc.id);
+  const poolLoc = loc || getDungeonLocationForRegion(r);
+  if (!poolLoc || getPool(poolLoc.id).length === 0) { showNoticeModal('No cards', 'Could not seed leader encounter pool. Seed the gym location manually.'); p.actionTokens += 1; state.encounterContext=null; renderPlayer(); return; }
+  revealWild(poolLoc.id);
+  log(`Gym Leader ${r.badge} challenged! Leader has several Pokemon to defeat (not 1). Defeat each one; use "Next leader Pokemon" after victories.`);
+  showToast('Gym Leader battle!');
+  renderPlayer(); renderGymProgress(); autoSave();
+}
+
+async function startEliteEncounter() {
+  const r = currentRegion(); const p = activePlayer(); const gp = gymProgress(r.id);
+  if (r.id !== 6) { showNoticeModal('Elite 4', 'Elite 4 is in Subregion 6 (Indigo Plateau).'); return; }
+  const names = ['Lorelei','Bruno','Agatha','Lance','Champion Blue'];
+  if (gp.eliteIndex >= 5) { showNoticeModal('Champion', 'You already beat the Elite 4 in this run.'); return; }
+  if (p.actionTokens <= 0) { showNoticeModal('Need action token', 'Spend/earn action tokens first.'); return; }
+  pushHistory('elite encounter');
+  p.actionTokens -= 1;
+  const idx = gp.eliteIndex;
+  const loc = r.locations[Math.min(idx, r.locations.length-1)] || r.locations[0];
+  state.encounterContext = { kind:'elite', regionId:r.id, trainerIndex: idx+1, pokemonIndex: 1, awaitingCoinFlip:false, eliteName:names[idx] };
+  await ensureLocationPool(loc.id);
+  if (getPool(loc.id).length === 0) { showNoticeModal('No cards', 'Could not seed Elite encounter pool. Seed manually.'); p.actionTokens+=1; state.encounterContext=null; renderPlayer(); return; }
+  revealWild(loc.id);
+  log(`Elite 4: ${names[idx]} (fight ${idx+1}/5). No Pokemon Center healing between fights.`);
+  showToast(names[idx] + '!');
+  renderPlayer(); renderGymProgress(); autoSave();
+}
+
+async function handleWildDefeatedFlow() {
+  // Called after wild is defeated (before/around end of battle). Handles scripted encounter rules.
+  const ctx = state.encounterContext;
+  const r = currentRegion();
+  const p = activePlayer();
+  const gp = gymProgress(r.id);
+  if (!ctx) return { handled:false };
+
+  if (ctx.kind === 'dungeon-trainer') {
+    if (ctx.pokemonIndex === 1 && !ctx.awaitingCoinFlip) {
+      ctx.awaitingCoinFlip = true;
+      const choice = await showChoiceModal({
+        eyebrow:'Dungeon trainer rule',
+        title:'Flip coin for trainer',
+        text:"<p>The trainer's first Pokemon was defeated. Per rules: flip a coin â€” <strong>heads = trainer defeated</strong>, <strong>tails = trainer summons a second wild Pokemon</strong>.</p>",
+        options:[
+          { label:'Flip coin', description:'Resolve the documented coin flip.', value:'flip', primary:true }
+        ]
+      });
+      if (choice === 'flip') {
+        const result = Math.random() < 0.5 ? 'heads' : 'tails';
+        log(`Coin flip: ${result.toUpperCase()}.`);
+        if (result === 'heads') {
+          gp.dungeonTrainersDefeated = Math.min(3, gp.dungeonTrainersDefeated + 1);
+          state.encounterContext = null;
+          await showNoticeModal('Trainer defeated', `Heads! Dungeon trainer defeated (${gp.dungeonTrainersDefeated}/3).`);
+          renderGymProgress(); autoSave(); return { handled:true, trainerDefeated:true };
+        } else {
+          // summon second wild
+          ctx.pokemonIndex = 2; ctx.awaitingCoinFlip = false;
+          const loc = getDungeonLocationForRegion(r);
+          if (loc) { await ensureLocationPool(loc.id); if (getPool(loc.id).length>0) revealWild(loc.id); }
+          await showNoticeModal('Second wild summoned', 'Tails! Trainer summons a second wild Pokemon. Defeat it to defeat the trainer.');
+          renderGymProgress(); autoSave(); return { handled:true, summonedSecond:true };
+        }
+      }
+    } else if (ctx.pokemonIndex === 2) {
+      gp.dungeonTrainersDefeated = Math.min(3, gp.dungeonTrainersDefeated + 1);
+      state.encounterContext = null;
+      await showNoticeModal('Trainer defeated', `Second Pokemon defeated. Dungeon trainer defeated (${gp.dungeonTrainersDefeated}/3).`);
+      renderGymProgress(); autoSave(); return { handled:true, trainerDefeated:true };
+    }
+  }
+
+  if (ctx.kind === 'gym-trainer') {
+    gp.gymTrainersDefeated = Math.min(3, gp.gymTrainersDefeated + 1);
+    state.encounterContext = null;
+    await showNoticeModal('Gym trainer defeated', `Gym trainer defeated (${gp.gymTrainersDefeated}/3).`);
+    renderGymProgress(); autoSave(); return { handled:true, trainerDefeated:true };
+  }
+
+  if (ctx.kind === 'gym-leader') {
+    // Leader has several Pokemon to defeat (not 1). We ask if there is another leader Pokemon.
+    const next = await showChoiceModal({
+      eyebrow:'Gym leader',
+      title:'Leader Pokemon defeated',
+      text:'<p>This leader Pokemon was defeated. Rules: gym leader has <strong>several Pokemon</strong> to defeat (not 1).</p>',
+      options:[
+        { label:'Next leader Pokemon', description:'Reveal another leader Pokemon (continues leader battle).', value:'next', primary:true },
+        { label:'Leader fully defeated (award badge)', description:'Use when all leader Pokemon are defeated.', value:'done' }
+      ]
+    });
+    if (next === 'next') {
+      ctx.pokemonIndex = (ctx.pokemonIndex||1) + 1;
+      const loc = getGymLocationForRegion(r) || getDungeonLocationForRegion(r);
+      if (loc) { await ensureLocationPool(loc.id); if (getPool(loc.id).length>0) revealWild(loc.id); }
+      log(`Gym leader sends out next Pokemon (#${ctx.pokemonIndex}).`);
+      renderGymProgress(); autoSave(); return { handled:true, continued:true };
+    } else {
+      gp.leaderDefeated = true; gp.badgeEarned = true; state.encounterContext = null;
+      await showNoticeModal('Badge earned!', `You defeated ${r.badge} and earned the badge for this subregion. You can advance.`);
+      log(`Badge earned: ${r.badge} (${r.name}).`);
+      renderGymProgress(); autoSave(); return { handled:true, badge:true };
+    }
+  }
+
+  if (ctx.kind === 'elite') {
+    gp.eliteIndex = Math.min(5, (gp.eliteIndex||0) + 1);
+    const names = ['Lorelei','Bruno','Agatha','Lance','Champion Blue'];
+    const done = gp.eliteIndex >= 5;
+    state.encounterContext = null;
+    if (done) { gp.badgeEarned = true; gp.leaderDefeated = true; await showNoticeModal('Champion!', 'You beat the Elite 4 and became Pokemon Champion! (Per rules.)'); }
+    else { await showNoticeModal('Elite win', `${names[gp.eliteIndex-1]} defeated. Next: ${names[gp.eliteIndex]}. No Pokemon Center healing between fights (potions allowed, no revives).`); }
+    renderGymProgress(); autoSave(); return { handled:true, elite:true };
+  }
+
+  return { handled:false };
+}
+const SAVE_KEY = 'kantoJourneySaveV1';
+
+function snapshotState() {
+  // Plain JSON snapshot (state is data-only).
+  return JSON.parse(JSON.stringify(state));
+}
+function pushHistory(label='') {
+  try {
+    state.history = state.history || [];
+    state.history.push({ label, at: Date.now(), state: snapshotState() });
+    if (state.history.length > 30) state.history.shift();
+  } catch (e) { /* ignore */ }
+}
+function undoLast() {
+  const h = state.history || [];
+  if (h.length === 0) { showToast('Nothing to undo'); return; }
+  const prev = h.pop();
+  const keepHistory = h;
+  const restored = prev.state;
+  // preserve runtime-only fields
+  Object.keys(state).forEach(k => delete state[k]);
+  Object.assign(state, restored);
+  state.history = keepHistory;
+  render(); renderPlayer(); renderLog(); renderGymProgress();
+  saveGame('auto');
+  showToast('Undid: ' + (prev.label || 'last action'));
+}
+function saveGame(mode='manual') {
+  try {
+    const data = snapshotState();
+    data.history = []; // don't persist history stack
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ v:1, savedAt: Date.now(), state: data }));
+    if (mode === 'manual') showToast('Game saved');
+    renderSaveStatus();
+  } catch (e) { console.warn('save failed', e); if(mode==='manual') showToast('Save failed'); }
+}
+function normalizeLoadedState() {
+  state.history = Array.isArray(state.history) ? state.history : [];
+  state.gymProgress = state.gymProgress && typeof state.gymProgress === 'object' ? state.gymProgress : {};
+  state.locationPools = state.locationPools && typeof state.locationPools === 'object' ? state.locationPools : {};
+  state.seedCounts = state.seedCounts && typeof state.seedCounts === 'object' ? state.seedCounts : {};
+  state.tokens = Array.isArray(state.tokens) ? state.tokens : [];
+  state.trainerChoices = Array.isArray(state.trainerChoices) ? state.trainerChoices : ['ethan','trainer','dawn','serena'];
+  state.log = Array.isArray(state.log) ? state.log : [];
+  if (state.cardView !== 'details' && state.cardView !== 'art') state.cardView = 'art';
+  if (typeof state.regionIndex !== 'number') state.regionIndex = 0;
+  if (typeof state.playerCount !== 'number') state.playerCount = 1;
+  if (typeof state.activePlayer !== 'number') state.activePlayer = 0;
+  ensurePlayers();
+  (state.players || []).forEach(p => {
+    p.deck = Array.isArray(p.deck) ? p.deck : [];
+    p.hand = Array.isArray(p.hand) ? p.hand : [];
+    p.discard = Array.isArray(p.discard) ? p.discard : [];
+    p.bench = Array.isArray(p.bench) ? p.bench : [];
+    p.koIds = Array.isArray(p.koIds) ? p.koIds : [];
+    if (typeof p.actionTokens !== 'number') p.actionTokens = 0;
+    if (typeof p.turnNumber !== 'number') p.turnNumber = 1;
+    if (typeof p.energyAttachedThisTurn !== 'boolean') p.energyAttachedThisTurn = false;
+    if (typeof p.potions !== 'number') p.potions = 1;
+    if (typeof p.greatBalls !== 'number') p.greatBalls = 0;
+    if (p.active) { p.active.attachedEnergy = Array.isArray(p.active.attachedEnergy) ? p.active.attachedEnergy : []; p.active.levelUps = Array.isArray(p.active.levelUps) ? p.active.levelUps : []; if(typeof p.active.damage!=='number') p.active.damage=0; if(typeof p.active.neutralEnergyAttachedThisTurn!=='boolean') p.active.neutralEnergyAttachedThisTurn=false; }
+    p.bench.forEach(c=>{ c.attachedEnergy = Array.isArray(c.attachedEnergy)?c.attachedEnergy:[]; c.levelUps = Array.isArray(c.levelUps)?c.levelUps:[]; if(typeof c.damage!=='number') c.damage=0; if(typeof c.neutralEnergyAttachedThisTurn!=='boolean') c.neutralEnergyAttachedThisTurn=false; });
+  });
+}
+
+function loadGame() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.state) return false;
+    const loaded = parsed.state;
+    Object.keys(state).forEach(k => delete state[k]);
+    Object.assign(state, {
+      regionIndex:0, playerCount:1, selectedLocationId:null, promptIndex:0, tokens:[], trainerChoices:['ethan','trainer','dawn','serena'],
+      seedCounts:{}, locationPools:{}, activePlayer:0, players:[], currentWild:null, log:[], seedMode:'lore', pendingAction:null,
+      dragging:null, dragOffset:{x:0,y:0}, gymProgress:{}, encounterContext:null, history:[], cardView:'art'
+    }, loaded);
+    normalizeLoadedState();
+    render(); renderPlayer(); renderLog(); renderGymProgress();
+    renderSaveStatus(parsed.savedAt);
+    return true;
+  } catch (e) { console.warn('load failed', e); return false; }
+}
+function clearSave() {
+  localStorage.removeItem(SAVE_KEY);
+  renderSaveStatus();
+  showToast('Save cleared');
+}
+function renderSaveStatus(savedAt) {
+  const el = document.getElementById('saveStatus');
+  if (!el) return;
+  let t = savedAt;
+  if (!t) { try { const raw=localStorage.getItem(SAVE_KEY); if(raw) t=JSON.parse(raw).savedAt; } catch{} }
+  el.textContent = t ? ('Saved ' + new Date(t).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})) : 'Not saved';
+}
+function autoSave() { saveGame('auto'); }
 
 function updateTokenUI() {
   const p = activePlayer();
@@ -2095,12 +3045,15 @@ function updateTokenUI() {
     if (state.pendingAction === 'move') hint.textContent = 'Move mode: tap an adjacent location to move (costs 1 action token).';
     else if (state.pendingAction === 'attack') hint.textContent = 'Attack mode: tap your current location to start an encounter (costs 1 action token).';
     else if (state.pendingAction === 'heroic') hint.textContent = 'Heroic mode: tap a location to interact (Pokemon Center/catch/objective). Costs 1 action token when used.';
-    else hint.textContent = 'Draw to 5. Discard cards for action tokens (Energy = 1, Pokemon = retreat cost). Then spend: Move (adjacent), Attack (start encounter), Heroic (interact/catch/heal), Wild = any.';
+    else hint.textContent = 'Outside combat: discard cards for action tokens (Energy = 1, Pokemon = retreat cost). Spend: Move, Attack, Heroic, Wild. In combat: play Energy/attacks like standard TCG (1 Energy attach/turn).';
   }
   const boardHint = document.getElementById('boardHint');
-  if (boardHint) boardHint.innerHTML = state.pendingAction === 'move'
-    ? '<strong>Move mode:</strong> tap an adjacent location to travel.'
-    : 'Tap a location to inspect. Press <strong>Move</strong> then tap an adjacent location.';
+  if (boardHint) {
+    const layoutNote = ' <span class="layout-note">(Current per-hub layout: ring connections.)</span>';
+    boardHint.innerHTML = state.pendingAction === 'move'
+      ? '<strong>Move mode:</strong> tap an adjacent location to travel.' + layoutNote
+      : 'Tap a location to inspect. Press <strong>Move</strong> then tap an adjacent location.' + layoutNote;
+  }
 }
 
 function renderNavStatus() {
@@ -2108,7 +3061,7 @@ function renderNavStatus() {
   if (!el) return;
   const p = activePlayer();
   const loc = state.selectedLocationId ? getLocation(state.selectedLocationId) : null;
-  el.innerHTML = p ? `<strong>${escapeHtml(p.name)}</strong> · Tokens ${p.actionTokens} · Hand ${p.hand.length} · Deck ${p.deck.length}${loc ? ' · Loc: '+escapeHtml(loc.name) : ''}` : '';
+  el.innerHTML = p ? `<strong>${escapeHtml(p.name)}</strong> Â· Tokens ${p.actionTokens} Â· Hand ${p.hand.length} Â· Deck ${p.deck.length}${loc ? ' Â· Loc: '+escapeHtml(loc.name) : ''}` : '';
 }
 
 function showScreen(screenId) {
@@ -2123,13 +3076,14 @@ function showScreen(screenId) {
 
 // Patch renderPlayer to wire active controls after DOM insert
 const _renderPlayer = renderPlayer;
-renderPlayer = function() { _renderPlayer(); wireActiveControls(); renderNavStatus(); };
+renderPlayer = function() { _renderPlayer(); wireActiveControls(); renderNavStatus(); renderGymProgress(); };
 
 
 function initStartScreen() {
   const startScreen = document.getElementById('start-screen');
   const gameScreen = document.getElementById('game-screen');
   const startBtn = document.getElementById('startGameBtn');
+  const continueBtn = document.getElementById('continueGameBtn');
   const starterNameInput = document.getElementById('starterNameInput');
   const startStatus = document.getElementById('startStatus');
   const backToMenuBtn = document.getElementById('backToMenuBtn');
@@ -2137,6 +3091,23 @@ function initStartScreen() {
   const closePartyBtn = document.getElementById('closePartyBtn');
   const partyDrawer = document.getElementById('party-drawer');
   const closeBattleBtn = document.getElementById('closeBattleBtn');
+
+  // show continue if save exists
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw && continueBtn) continueBtn.classList.remove('hidden');
+  } catch {}
+  if (continueBtn) continueBtn.addEventListener('click', () => {
+    const ok = loadGame();
+    if (ok) {
+      if (startScreen) startScreen.classList.add('hidden');
+      if (gameScreen) gameScreen.classList.remove('hidden');
+      showToast('Journey continued.');
+      renderGymProgress();
+    } else {
+      showToast('No save found.');
+    }
+  });
 
   document.querySelectorAll('[data-trainer]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -2146,6 +3117,20 @@ function initStartScreen() {
       placeTokens(); renderTokens();
     });
   });
+  function syncStarterModeUi() {
+    const mode = state.seedMode || document.querySelector('[data-mode].active')?.dataset.mode || 'lore';
+    state.seedMode = mode;
+    const hint = document.getElementById('starterHint');
+    if (hint) {
+      hint.textContent = mode === 'chaos'
+        ? 'Chaos mode: choose any valid Basic Pokemon from any generation with a variant 75 HP or below. You start with this Basic Pokemon + 6 matching Energy.'
+        : 'Choose any valid Basic Pokemon in the Kanto region with a variant 75 HP or below. You start with this Basic Pokemon + 6 matching Energy.';
+    }
+    const input = document.getElementById('starterNameInput');
+    if (input) input.placeholder = mode === 'chaos'
+      ? 'Any generation Basic (e.g. Bulbasaur, Treecko, Torchic...)'
+      : 'e.g. Bulbasaur, Charmander, Squirtle';
+  }
   document.querySelectorAll('[data-mode]').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('[data-mode]').forEach(b=>b.classList.remove('active'));
@@ -2153,62 +3138,117 @@ function initStartScreen() {
       state.seedMode = btn.dataset.mode;
       const sm = document.getElementById('seedMode');
       if (sm) sm.value = state.seedMode;
+      syncStarterModeUi();
     });
   });
+  syncStarterModeUi();
   document.querySelectorAll('.starter-suggest').forEach(btn => {
     btn.addEventListener('click', () => { if(starterNameInput) starterNameInput.value = btn.dataset.name || btn.textContent.trim(); });
   });
 
-  if (backToMenuBtn) backToMenuBtn.addEventListener('click', () => {
-    if (!confirm('Return to menu? Current run stays in memory until New game.')) return;
+  if (backToMenuBtn) backToMenuBtn.addEventListener('click', async () => {
+    if (!await showConfirmModal('Return to menu?', 'Current run stays in memory until New game.', 'Return to menu', 'Cancel')) return;
     if (gameScreen) gameScreen.classList.add('hidden');
     if (startScreen) startScreen.classList.remove('hidden');
   });
   if (openPartyBtn) openPartyBtn.addEventListener('click', () => { if(partyDrawer) partyDrawer.classList.remove('hidden'); });
   if (closePartyBtn) closePartyBtn.addEventListener('click', () => { if(partyDrawer) partyDrawer.classList.add('hidden'); });
+  const toggleCardViewBtn = document.getElementById('toggleCardViewBtn');
+  const syncCardViewBtn = () => { if (toggleCardViewBtn) toggleCardViewBtn.textContent = 'Card view: ' + (state.cardView === 'details' ? 'Details' : 'Art'); };
+  if (toggleCardViewBtn) toggleCardViewBtn.addEventListener('click', () => {
+    state.cardView = state.cardView === 'details' ? 'art' : 'details';
+    syncCardViewBtn();
+    renderPlayer(); renderWild();
+  });
+  syncCardViewBtn();
   if (partyDrawer) partyDrawer.addEventListener('click', (e)=>{ if(e.target===partyDrawer) partyDrawer.classList.add('hidden'); });
-  if (closeBattleBtn) closeBattleBtn.addEventListener('click', () => { const bo=document.getElementById('battle-overlay'); if(bo) bo.classList.add('hidden'); });
+  if (closeBattleBtn) closeBattleBtn.addEventListener('click', () => { endBattleReturnSurvivors(activePlayer()); state.encounterContext = null; const bo=document.getElementById('battle-overlay'); if(bo) bo.classList.add('hidden'); renderGymProgress(); autoSave(); });
 
   if (startBtn) startBtn.addEventListener('click', async () => {
     const name = (starterNameInput?.value || 'Bulbasaur').trim();
+    const mode = document.querySelector('[data-mode].active')?.dataset.mode || state.seedMode || 'lore';
+    const withTimeout = (promise, ms, label) => Promise.race([
+      promise,
+      new Promise((_, reject) => setTimeout(() => reject(new Error(`${label} timed out. Check your connection and try again.`)), ms))
+    ]);
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) {
+        const ok = window.confirm('A saved journey exists on this device. Start a new journey anyway?');
+        if (!ok) return;
+      }
+    } catch {}
     startBtn.disabled = true;
+    startBtn.classList.add('is-loading');
+    startBtn.textContent = 'Starting...';
     if (startStatus) startStatus.textContent = 'Setting up your journey...';
     try {
       newDigitalGame();
-      state.seedMode = document.querySelector('[data-mode].active')?.dataset.mode || 'lore';
+      state.seedMode = mode;
       const sm = document.getElementById('seedMode'); if (sm) sm.value = state.seedMode;
-      const trainer = document.querySelector('[data-trainer].active')?.dataset.trainer || 'boy';
+      const trainer = document.querySelector('[data-trainer].active')?.dataset.trainer || 'ethan';
       state.trainerChoices[0] = trainer; placeTokens(); renderTokens();
-      // quick starter inline
+      // Damon rule: valid Basic Pokemon, variant <= 75 HP.
+      // Chaos mode: any generation allowed. Lore/Kanto mode: Kanto-region intent (selection by name; not hard-blocked in code).
       const p = activePlayer();
-      const results = await searchCardsApi({name, stage:'Basic'});
-      if (results && results.length) {
-        const full = await getCardDetail(results[0].id);
+      if (startStatus) startStatus.textContent = `Finding ${name}...`;
+      const results = await withTimeout(searchCardsApi({name, stage:'Basic'}), 15000, 'Starter search');
+      const candidates = (results || []).filter(r => {
+        const hp = parseInt(r.hp || '0', 10);
+        return r.stage === 'Basic' && (!hp || hp <= 75);
+      });
+      const pick = candidates[0] || (results || []).find(r => r.stage === 'Basic') || (results || [])[0];
+      if (pick) {
+        if (startStatus) startStatus.textContent = `Loading ${pick.name || name}...`;
+        const full = await withTimeout(getCardDetail(pick.id), 15000, 'Card load');
         const card = makeCardInstance(full);
+        const hp = parseInt(card.hp || '0', 10);
+        if (card.stage !== 'Basic' || (hp && hp > 75)) {
+          if (startStatus) startStatus.textContent = 'Starter must be a Basic Pokemon with a variant 75 HP or below. Try another name.';
+          log('Starter rejected: must be Basic and <= 75 HP.');
+          return;
+        }
         p.active = card;
         const type = (card.types && card.types[0]) || 'Colorless';
-        let img=null; try{ img = await findEnergyCardImage(type);}catch{}
+        let img=null; try{ img = await withTimeout(findEnergyCardImage(type), 8000, 'Energy lookup'); }catch{}
         for(let i=0;i<6;i++){ const e=makeEnergyCard(type); if(img) e.image=img; p.deck.push(e); }
         p.deck = shuffle(p.deck);
         drawCards(p,5);
+        // Damon rule: starting hands shouldn't allow all energy.
+        if (p.hand.length > 0 && p.hand.every(c => c.kind === 'energy')) {
+          p.deck.push(...p.hand.splice(0, p.hand.length));
+          p.deck = shuffle(p.deck);
+          drawCards(p,5);
+        }
         log(`Starter ready: ${card.name} + 6 ${type} Energy.`);
       } else {
         log('Starter not found. Use Party search to add one.');
+        if (startStatus) startStatus.textContent = mode === 'chaos'
+          ? 'Starter not found. Pick any valid Basic Pokemon from any generation (75 HP or below).'
+          : 'Starter not found. Pick a valid Basic Pokemon (75 HP or below).';
       }
       renderPlayer();
       if (startScreen) startScreen.classList.add('hidden');
       if (gameScreen) gameScreen.classList.remove('hidden');
       showToast('Your journey begins!');
+      // Let board3d sync pick up the new state.
+      setTimeout(() => { window.dispatchEvent(new Event('resize')); }, 80);
     } catch(e) {
       console.error(e);
       log('Start failed: ' + e.message);
-      if (startStatus) startStatus.textContent = 'Could not load starter from TCGdex. Check connection and try again.';
+      if (startStatus) startStatus.textContent = (e && e.message) ? e.message : 'Could not load starter from TCGdex. Check connection and try again.';
+      showToast('Start failed. Check connection.');
     } finally {
       startBtn.disabled = false;
-      if (startStatus) startStatus.textContent = '';
+      startBtn.classList.remove('is-loading');
+      startBtn.textContent = 'Start journey';
+      if (startStatus && !startStatus.textContent.includes('not found') && !startStatus.textContent.includes('must be')) startStatus.textContent = '';
     }
   });
 }
+
+function openPartyDrawer() { const d=document.getElementById('party-drawer'); if(d) d.classList.remove('hidden'); }
+function closePartyDrawer() { const d=document.getElementById('party-drawer'); if(d) d.classList.add('hidden'); }
 
 function showToast(msg) {
   const t = document.getElementById('mapToast');
@@ -2230,6 +3270,33 @@ revealWild = function(locId) {
 
 init();
 initStartScreen();
+
+// --- 3D board integration hooks (appended) ---
+window.gameApi = {
+  get state(){ return typeof state !== 'undefined' ? state : null; },
+  getState(){ return typeof state !== 'undefined' ? state : null; },
+  currentRegion: function(){ return typeof currentRegion !== 'undefined' ? currentRegion() : null; },
+  getLocation: function(id){ return typeof getLocation !== 'undefined' ? getLocation(id) : null; },
+  getPool: function(id){ return typeof getPool !== 'undefined' ? getPool(id) : []; },
+  hasSeedPool: function(loc){ return typeof hasSeedPool !== 'undefined' ? hasSeedPool(loc) : false; },
+  activePlayer: function(){ return typeof activePlayer !== 'undefined' ? activePlayer() : null; },
+  renderAll: function(){ return typeof renderAll !== 'undefined' ? renderAll() : null; },
+  handleLocationClick: function(id){ return typeof handleLocationClick !== 'undefined' ? handleLocationClick(id) : null; },
+  renderLocationSummary: function(){ return typeof renderLocationSummary !== 'undefined' ? renderLocationSummary() : null; },
+  isAdjacent: function(a,b){ return typeof isAdjacent !== 'undefined' ? isAdjacent(a,b) : false; },
+  nearestLocationIdForPlayer: function(i){ return typeof nearestLocationIdForPlayer !== 'undefined' ? nearestLocationIdForPlayer(i) : null; },
+  deckThresholdForRegion: function(r){ return typeof deckThresholdForRegion !== 'undefined' ? deckThresholdForRegion(r) : 20; },
+  calcPokemonCardCount: function(p){ return typeof calcPokemonCardCount !== 'undefined' ? calcPokemonCardCount(p) : 0; },
+  selectLocationById: function(id){ if(typeof handleLocationClick==='function') handleLocationClick(id); },
+  doLocationAction: function(){ document.getElementById('locationActionBtn')?.click(); },
+  drawToFive: function(){ document.getElementById('drawBtn')?.click(); },
+  spendMove: function(){ document.getElementById('spendMoveBtn')?.click(); },
+  spendAttack: function(){ document.getElementById('spendAttackBtn')?.click(); },
+  spendHeroic: function(){ document.getElementById('spendHeroicBtn')?.click(); },
+  spendWild: function(){ document.getElementById('spendWildBtn')?.click(); },
+  pokemonCenter: function(){ document.getElementById('pokemonCenterBtn')?.click(); },
+  endTurn: function(){ const b=document.getElementById('endTurnBtnBar')||document.getElementById('endTurnBtn'); b?.click(); }
+};
 
 
 

@@ -1,0 +1,3 @@
+﻿# Meshy source zips (large, not used by app)
+assets/meshy/*.zip
+*.bak

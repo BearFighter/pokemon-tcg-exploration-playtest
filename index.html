@@ -4,7 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Kanto Journey</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="collection.css" />
 </head>
 <body>
   <div class="app" id="appRoot">
@@ -14,7 +18,16 @@
         <img src="region1.jpeg" alt="" class="start-bg-img" />
         <div class="start-bg-overlay"></div>
       </div>
-      <div class="start-card">
+      <div id="startLoadingGate" class="start-loading-gate">
+        <div class="start-loading-card">
+          <div class="eyebrow">Kanto Journey</div>
+          <h2 class="start-loading-title">Loading</h2>
+          <p id="startLoadingText" class="start-loading-text">Loading trainer minis...</p>
+          <div class="loading-bar"><div id="startLoadingFill" class="loading-fill" style="width:10%"></div></div>
+          <div id="startLoadingDetail" class="loading-detail">Please wait</div>
+        </div>
+      </div>
+      <div class="start-card" id="startCard" style="visibility:hidden">
         <div class="eyebrow">A Pokemon TCG adventure</div>
         <h1 class="start-title">Kanto Journey</h1>
         <p class="start-sub">Travel Kanto, find wild Pokemon, battle, catch, and earn badges. A digital playtest built around real Pokemon cards.</p>
@@ -23,13 +36,21 @@
           <div class="start-field">
             <label class="start-label">Trainer</label>
             <div class="trainer-pick" id="startTrainerPick">
-              <button class="trainer-pick-btn active" data-trainer="boy">
-                <img src="boy-trainer.jpeg" alt="Boy trainer" />
-                <span>Boy</span>
+              <button class="trainer-pick-btn active" data-trainer="ethan" data-mini="ethan">
+                <span class="trainer-mini-frame"><canvas class="trainer-mini-canvas" aria-label="Ethan mini"></canvas><img class="trainer-mini-fallback" src="boy-trainer.jpeg" alt="Ethan" /></span>
+                <span class="trainer-pick-name">Ethan</span>
               </button>
-              <button class="trainer-pick-btn" data-trainer="girl">
-                <img src="lady-trainer.png" alt="Girl trainer" />
-                <span>Girl</span>
+              <button class="trainer-pick-btn" data-trainer="trainer" data-mini="red">
+                <span class="trainer-mini-frame"><canvas class="trainer-mini-canvas" aria-label="Red mini"></canvas><img class="trainer-mini-fallback" src="boy-trainer.jpeg" alt="Red" /></span>
+                <span class="trainer-pick-name">Red</span>
+              </button>
+              <button class="trainer-pick-btn" data-trainer="dawn" data-mini="dawn">
+                <span class="trainer-mini-frame"><canvas class="trainer-mini-canvas" aria-label="Dawn mini"></canvas><img class="trainer-mini-fallback" src="lady-trainer.png" alt="Dawn" /></span>
+                <span class="trainer-pick-name">Dawn</span>
+              </button>
+              <button class="trainer-pick-btn" data-trainer="serena" data-mini="serena">
+                <span class="trainer-mini-frame"><canvas class="trainer-mini-canvas" aria-label="Serena mini"></canvas><img class="trainer-mini-fallback" src="lady-trainer.png" alt="Serena" /></span>
+                <span class="trainer-pick-name">Serena</span>
               </button>
             </div>
           </div>
@@ -59,15 +80,20 @@
                 <button class="chip-btn starter-suggest" data-name="Pikachu">Pikachu</button>
               </div>
             </div>
-            <div class="muted small">You start with this Basic Pokemon + 6 matching Energy. (Collection mode comes later.)</div>
+            <div id="starterHint" class="muted small">Choose any valid Basic Pokemon in the Kanto region with a variant 75 HP or below. You start with this Basic Pokemon + 6 matching Energy.</div>
           </div>
         </div>
 
         <div class="start-actions">
           <button id="startGameBtn" class="btn btn-primary btn-xl">Start journey</button>
+          <button id="continueGameBtn" class="btn btn-ghost btn-xl hidden">Continue</button>
+          <button id="openCollectionBtn" class="btn btn-ghost btn-xl">Collection</button>
           <div id="startStatus" class="muted small"></div>
         </div>
       </div>
+      <footer class="fan-disclaimer fan-disclaimer-start" role="contentinfo">
+        <span class="fan-disclaimer-pill">Fan made game not affiliated with pokemon nor do I own it</span>
+      </footer>
     </section>
 
     <!-- GAME SCREEN -->
@@ -97,7 +123,7 @@
             <div id="tokensLayer" class="tokens-layer"></div>
             <div id="mapToast" class="map-toast hidden"></div>
           </div>
-          <div class="map-caption" id="boardHint">Tap <strong>Move</strong>, then tap an adjacent place.</div>
+          <div class="map-caption" id="boardHint">Tap <strong>Move</strong>, then tap an adjacent place. <span class="layout-note">(Current per-hub layout: ring connections.)</span></div>
         </section>
 
         <aside class="game-side">
@@ -116,6 +142,13 @@
               <button id="spendWildBtn" class="btn btn-ghost action-btn">Wild</button>
               <button id="pokemonCenterBtn" class="btn action-btn">Pokemon Center</button>
               <button id="openPartyBtn" class="btn action-btn">Party</button>
+              <button id="openCollectionGameBtn" class="btn action-btn">Collection</button>
+            </div>
+            <div class="save-row">
+              <button id="saveGameBtn" class="btn btn-ghost btn-tiny">Save</button>
+              <button id="undoBtn" class="btn btn-ghost btn-tiny">Undo</button>
+              <button id="clearSaveBtn" class="btn btn-ghost btn-tiny">Clear save</button>
+              <span id="saveStatus" class="muted small"></span>
             </div>
           </div>
 
@@ -128,6 +161,14 @@
             <div class="location-actions">
               <button id="locationActionBtn" class="btn btn-primary">Search for Pokemon</button>
             </div>
+          </div>
+
+          <div class="panel-block progress-panel">
+            <div class="panel-block-head">
+              <h3>Gym progress</h3>
+              <div class="muted small" id="progressRegionLabel"></div>
+            </div>
+            <div id="gymProgressPanel" class="gym-progress"></div>
           </div>
 
           <div class="panel-block hand-panel">
@@ -173,10 +214,16 @@
             <div id="battleActiveSlot" class="arena-card-slot"></div>
           </div>
         </div>
+        <div class="battle-bench-row">
+          <div class="arena-label">Your bench (tap to switch in)</div>
+          <div id="battleBenchSlots" class="bench-slots battle-bench-slots"></div>
+        </div>
 
         <div class="battle-actions">
           <button class="btn" id="wildAutoAttackBtn">Enemy turn</button>
           <button class="btn btn-primary" id="catchBtn">Throw catch (Energy)</button>
+          <button class="btn" id="retreatBtn">Retreat</button>
+          <button class="btn" id="endTurnBtn">End turn</button>
           <button class="btn" id="runBtn">Run</button>
           <button class="btn" id="wildDefeatBtn">Claim win</button>
           <button class="btn btn-ghost" id="endBattleBtn">End battle</button>
@@ -197,7 +244,10 @@
             <div class="eyebrow">Party</div>
             <h2 class="section-title">Your Pokemon & bag</h2>
           </div>
-          <button id="closePartyBtn" class="btn btn-ghost">Close</button>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button id="toggleCardViewBtn" class="btn btn-ghost btn-small">Card view: Art</button>
+            <button id="closePartyBtn" class="btn btn-ghost">Close</button>
+          </div>
         </div>
         <div class="party-grid">
           <div>
@@ -212,11 +262,34 @@
             <div class="panel-block-head"><h3>Bag</h3><div class="muted small">Deck <span id="deckCount">0</span> · Discard <span id="discardCount">0</span></div></div>
             <div class="pile-actions" style="margin-bottom:8px;">
               <button class="btn btn-small" id="shuffleBtn">Shuffle</button>
-              <button id="healBattleBtn" class="btn btn-small">Heal between battles</button>
+              <button id="healBattleBtn" class="btn btn-small">Clear battle damage</button>
               <button id="draw5Btn" class="btn btn-small">Draw to 5</button>
+              <button id="usePotionBtn" class="btn btn-small">Use potion</button>
             </div>
             <div id="discardPeek" class="discard-peek"></div>
           </div>
+        </div>
+        <div class="panel-block" style="margin-top:12px;">
+          <div class="panel-block-head">
+            <h3>Card search (TCGdex)</h3>
+            <div class="muted small">Use for starters, level-up variants, evolution forms, or manual fixes.</div>
+          </div>
+          <div class="search-bar">
+            <input id="searchName" class="input" placeholder="Pokemon name (e.g. Pikachu)" style="min-width:180px; flex:1;" />
+            <select id="searchStage" class="input">
+              <option value="">Any stage</option>
+              <option value="Basic">Basic</option>
+              <option value="Stage1">Stage 1</option>
+              <option value="Stage2">Stage 2</option>
+            </select>
+            <select id="searchType" class="input">
+              <option value="">Any type</option>
+              <option>Grass</option><option>Fire</option><option>Water</option><option>Lightning</option><option>Psychic</option><option>Fighting</option><option>Darkness</option><option>Metal</option><option>Fairy</option><option>Dragon</option><option>Colorless</option>
+            </select>
+            <input id="searchHpMax" class="input" type="number" min="1" placeholder="Max HP" style="width:100px;" />
+            <button id="searchBtn" class="btn btn-primary">Search</button>
+          </div>
+          <div id="searchResults" class="search-results"></div>
         </div>
       </div>
     </section>
@@ -228,8 +301,6 @@
       <select id="activePlayerSelect"></select>
       <select id="seedMode"><option value="lore" selected>Lore accurate</option><option value="chaos">Chaos mode</option></select>
       <select id="starterType"><option>Grass</option><option>Fire</option><option>Water</option><option>Lightning</option><option>Psychic</option><option>Fighting</option><option>Darkness</option><option>Metal</option><option>Fairy</option><option>Dragon</option><option>Colorless</option></select>
-      <input id="searchName" /><select id="searchStage"><option value=""></option></select><select id="searchType"><option value=""></option></select><input id="searchHpMax" />
-      <button id="searchBtn"></button><div id="searchResults"></div>
       <button id="addActionTokenBtn"></button><button id="spendActionTokenBtn"></button>
       <button id="seedWildBtn"></button><button id="revealWildBtn"></button><button id="shufflePoolBtn"></button>
       <button id="wildDamageBtn"></button><button id="wildDamage50Btn"></button><button id="wildHealBtn"></button><button id="wildEscapeBtn"></button>
@@ -239,6 +310,8 @@
       <button id="prevPrompt"></button><button id="nextPrompt"></button><div id="promptTitle"></div><div id="promptText"></div><div id="stepCounter"></div>
       <button id="resetBtn"></button>
       <button id="newGameBtn"></button>
+      <button id="quickStarterBtn"></button>
+      <button id="addEnergyBtn"></button>
     </div>
 
 <!-- Modal -->
@@ -280,7 +353,160 @@
         </div>
       </div>
     </div>
+
+    <!-- Choice modal (in-UI replacement for prompt/confirm) -->
+    <div class="modal-backdrop hidden" id="choiceBackdrop">
+      <div class="modal choice-modal" role="dialog" aria-modal="true" aria-labelledby="choiceTitle">
+        <div class="modal-header">
+          <div>
+            <div class="eyebrow" id="choiceEyebrow">Choice</div>
+            <h2 id="choiceTitle">Choose</h2>
+          </div>
+          <button class="btn btn-ghost" id="choiceClose">Close</button>
+        </div>
+        <div class="modal-body choice-body">
+          <div class="modal-content" style="grid-column:1/-1;">
+            <div id="choiceText" class="modal-details"></div>
+            <div id="choiceOptions" class="choice-options"></div>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
+    <!-- COLLECTION SCREEN -->
+    <section id="collection-screen" class="collection-screen hidden">
+      <header class="collection-header pokedex-header">
+        <div class="collection-header-left">
+          <button id="collectionBackBtn" class="btn btn-ghost">Back</button>
+          <div class="pokedex-title-wrap">
+            <div class="eyebrow">Kanto Journey</div>
+            <h2 class="collection-title">Pokedex</h2>
+            <div class="muted small">Track cards by Pokemon. Scan new cards from the Scan tab.</div>
+          </div>
+        </div>
+        <div class="collection-header-right pokedex-header-right">
+          <div class="collection-tabs" id="collectionTabs">
+            <button class="collection-tab active" data-collection-tab="pokedex">Pokedex</button>
+            <button class="collection-tab" data-collection-tab="scan">Scan</button>
+            <button class="collection-tab" data-collection-tab="tools">Tools</button>
+          </div>
+        </div>
+      </header>
+
+      <div class="collection-tab-panel" id="collectionTab-pokedex">
+        <div class="collection-summary" id="collectionSummary"></div>
+        <div class="pokedex-layout">
+          <aside class="pokedex-left panel-block">
+            <div class="panel-block-head">
+              <h3>Pokemon list</h3>
+              <div class="muted small">Search or pick a Pokemon to inspect variants.</div>
+            </div>
+            <div class="collection-search-row">
+              <input id="collectionSearchInput" class="input" placeholder="Search Pokemon name (e.g. charmander)" />
+              <button id="collectionSearchBtn" class="btn btn-primary">Search</button>
+            </div>
+            <div id="collectionSearchStatus" class="muted small"></div>
+            <div class="collection-filters">
+              <input id="collectionFilterInput" class="input" placeholder="Filter owned Pokemon..." />
+              <select id="collectionFilterSelect" class="input">
+                <option value="all">All</option>
+                <option value="owned">Owned</option>
+                <option value="missing">Missing variants</option>
+                <option value="playable">Playable (4/4)</option>
+                <option value="near">Near playable</option>
+              </select>
+            </div>
+            <div id="collectionSearchResults" class="collection-search-results"></div>
+            <div id="collectionList" class="collection-list pokedex-list"></div>
+          </aside>
+          <main class="pokedex-right panel-block">
+            <div class="panel-block-head">
+              <h3>Pokedex entry</h3>
+              <div class="muted small">Gameplay access by abilities/mechanics. Art/printing is cosmetic.</div>
+            </div>
+            <div id="collectionGuide" class="collection-guide"></div>
+          </main>
+        </div>
+      </div>
+
+      <div class="collection-tab-panel hidden" id="collectionTab-scan">
+        <div class="pokedex-layout scan-layout">
+          <aside class="pokedex-left panel-block">
+            <div class="panel-block-head"><h3>Scan cards</h3><div class="muted small">Use camera or manual entry, then review and commit.</div></div>
+            <div class="scan-controls">
+              <select id="scanModeSelect" class="input scan-mode-select"><option value="manual">Manual (camera button)</option><option value="auto">Autoscan</option></select>
+              <button id="scanStartBtn" class="btn">Start camera</button>
+              <button id="scanCaptureBtn" class="btn btn-primary" disabled>Capture / Scan</button>
+              <button id="scanStopBtn" class="btn btn-ghost" disabled>Stop</button>
+            </div>
+            <div class="scan-video-wrap"><video id="scanVideo" class="scan-video" autoplay playsinline muted></video><canvas id="scanCanvas" class="scan-canvas" hidden></canvas><div id="scanOverlay" class="scan-overlay">Camera off</div></div>
+            <div class="scan-manual-row"><input id="scanManualInput" class="input" placeholder="Manual: type name or set-number (e.g. sv1-4)" /><button id="scanManualResolveBtn" class="btn">Resolve</button></div>
+            <div id="scanStatus" class="muted small"></div>
+          </aside>
+          <main class="pokedex-right panel-block">
+            <div class="panel-block-head"><h3>Scan log</h3><div class="scan-log-actions"><button id="scanCommitAllBtn" class="btn btn-ghost btn-sm">Commit resolved</button><button id="scanClearLogBtn" class="btn btn-ghost btn-sm">Clear log</button></div></div>
+            <div id="scanLogList" class="scan-log-list"></div>
+          </main>
+        </div>
+      </div>
+
+      <div class="collection-tab-panel hidden" id="collectionTab-tools">
+        <div class="pokedex-layout tools-layout">
+          <aside class="pokedex-left panel-block">
+            <div class="panel-block-head"><h3>Tools & settings</h3><div class="muted small">Export/import and master-set tracking.</div></div>
+            <div class="tools-actions">
+              <label class="master-toggle"><input type="checkbox" id="masterSetModeToggle" /> <span>Master set mode</span></label>
+              <button id="collectionExportBtn" class="btn btn-ghost">Export JSON</button>
+              <label class="btn btn-ghost file-btn">Import JSON<input type="file" id="collectionImportInput" accept="application/json" hidden /></label>
+            </div>
+            <div class="panel-block-head" style="margin-top:14px;"><h3>Trainer / items / stadiums</h3><div class="muted small">Tracked for gyms, equipment, and stadium challenge modes.</div></div>
+            <div class="trainer-item-form">
+              <input id="trainerItemName" class="input" placeholder="Name" />
+              <select id="trainerItemKind" class="input"><option value="trainer">Trainer card</option><option value="item">Trainer item / tool</option><option value="stadium">Stadium</option><option value="other">Other</option></select>
+              <input id="trainerItemSet" class="input" placeholder="Set (optional)" />
+              <button id="trainerItemAddBtn" class="btn">Add</button>
+            </div>
+            <div class="collection-search-row"><input id="trainerSearchInput" class="input" placeholder="Search TCGdex trainers/stadiums..." /><button id="trainerSearchBtn" class="btn">Search TCGdex</button></div>
+            <div id="trainerSearchResults" class="collection-search-results"></div>
+            <div id="trainerItemList" class="trainer-item-list"></div>
+          </aside>
+          <main class="pokedex-right panel-block">
+            <div class="panel-block-head collection-list-head"><div><h3>Shop checklist (missing by set)</h3><div class="muted small">Missing cards grouped by set/year for box rifling.</div></div><div class="collection-filters"><input id="shopFilterInput" class="input" placeholder="Filter set or Pokemon..." /><select id="shopFilterSelect" class="input"><option value="missing-gameplay">Missing gameplay variants</option><option value="missing-master">Missing master printings/variants</option><option value="all-missing">All unowned printings</option></select></div></div>
+            <div id="shopChecklist" class="shop-checklist"></div>
+          </main>
+        </div>
+      </div>
+
+      <footer class="fan-disclaimer fan-disclaimer-collection" role="contentinfo">
+        <span class="fan-disclaimer-pill">Fan made game not affiliated with pokemon nor do I own it</span>
+      </footer>
+    </section>
+
+  <footer class="fan-disclaimer" role="contentinfo">
+    <span class="fan-disclaimer-pill">Fan made game not affiliated with pokemon nor do I own it</span>
+  </footer>
+
+  <script src="loading-jokes.js"></script>
   <script src="app.js"></script>
+  <script src="collection.js"></script>
+  <script>
+    (function(){
+      function revealStart(){
+        const g=document.getElementById('startLoadingGate'); const c=document.getElementById('startCard');
+        if(g) g.classList.add('hidden'); if(c) c.style.visibility='visible';
+      }
+      window.addEventListener('trainer-previews-ready', revealStart, { once:true });
+      if (window.__trainerPreviewsReady) revealStart();
+      setTimeout(()=>{ const g=document.getElementById('startLoadingGate'); const d=document.getElementById('startLoadingDetail'); if(g && !g.classList.contains('hidden')){ if(d) d.textContent='Still loading (big 3D assets). Keep waiting, or hard refresh (Ctrl+F5) if it is stuck.'; } }, 120000);
+    })();
+  </script>
+  <script type="module" src="trainer-preview.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('SW register failed', err));
+      });
+    }
+  </script>
 </body>
 </html>
